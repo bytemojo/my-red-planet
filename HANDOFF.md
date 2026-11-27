@@ -1,5 +1,11 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-11-27): desktop gameplay zoom and menu panorama
+**Status: `npm run check` passes (55 test files, 703 passed, 1 skipped); browser-verified in the preview at 1280×800. The Vercel production deployment is being handled with the master push.**
+- Desktop gameplay is zoomed out by 50%; lowered the desktop minimum zoom to 0.75 so the 900×600 desktop breakpoint also receives the requested zoom. Mobile zoom is unchanged.
+- Added the supplied Mars-colony panorama as `public/menu-cover-desktop.png`; desktop menu CSS, preload, boot cover, and offline precache use it. Bumped the service-worker cache to v9; the mobile menu background is unchanged.
+- The standalone Vite production build passes. Full `npm run check` passes.
+
 ## Latest session (2026-11-20): social preview image, copy, and shared sound controls
 **Status: all 55 test files pass (702 passed, 1 skipped); type-check and production build pass. Production deployment is READY and the alias serves the requested metadata and share image (HTTP 200).**
 - Updated the main page/browser title and standard, Open Graph, and X descriptions to: “My Little Red Planet | Explore Mars. Make it your home.” / “The crew is sick. The future of humanity on Mars is in your hands.”

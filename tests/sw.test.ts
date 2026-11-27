@@ -11,4 +11,8 @@ describe('offline: service worker precaches the microscope pictures (Step 30b)',
     expect(sw).toContain("'./audio/astronaut-quiz-monume.mp3'");
     expect(sw).toContain("'./audio/tapjoy-victory.mp3'");
   });
+  it('pre-caches the desktop menu panorama', () => {
+    expect(sw).toContain("'./menu-cover-desktop.png'");
+    expect(sw).toContain("const CACHE = 'mrp-v9'");
+  });
 });

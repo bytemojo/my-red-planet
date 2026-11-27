@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://myredplanet.vercel.app/og-image-share.png" />
   <meta name="twitter:image:alt" content="Four astronauts look over a colorful Mars colony with greenhouses beneath the My Little Red Planet title." />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="preload" as="image" href="/menu-cover.png" fetchpriority="high" media="(min-width: 621px)" />
+  <link rel="preload" as="image" href="/menu-cover-desktop.png" fetchpriority="high" media="(min-width: 621px)" />
   <link rel="preload" as="image" href="/menu-cover-mobile.png" fetchpriority="high" media="(max-width: 620px)" />
   <link rel="stylesheet" href="/src/ui/holo.css" />
 </head>
@@ -149,7 +149,7 @@
     document.addEventListener('mrp-app-ready', () => { boot.appReady = true; update(); }, { once: true });
     cover.onload = () => { boot.coverReady = true; update(); };
     cover.onerror = () => { boot.coverReady = true; console.error('The menu cover image failed to load.'); update(); };
-    cover.src = matchMedia('(max-width: 620px)').matches ? '/menu-cover-mobile.png' : '/menu-cover.png';
+    cover.src = matchMedia('(max-width: 620px)').matches ? '/menu-cover-mobile.png' : '/menu-cover-desktop.png';
     update();
   })();
 </script>
