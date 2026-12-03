@@ -1,5 +1,16 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-03): performance batches 1 to 4 (applied together on branch perf-batches)
+**Status: `npm run check` passes (58 test files, 734 passed, 1 skipped, type-check and production build). Local browser smoke reached gameplay and rendered the world.**
+- Batches 1 and 2 (`bake.ts`, wing, recroom, quarters, storage, racks, cave, rover, dish, ice sheet, lever, life support, airlock, ground) and the HUD change-only writes were applied from the supplied patches.
+- Batch 3: `world.ts` wall/ridge/rock rows, farm-bed frames, control module, comms console, intercom, meal hatch, kitchen, solar panels and dust layers, extra buildings, suit rack; `pump.ts` broken/repaired/hose art.
+- Batch 4: `truck.ts` body (the baked Image's origin is moved onto the truck pivot so `setPosition` and the left/right flip work as before); `holiday-world.ts` snow ground and rock/cliff caps; `holiday-decor.ts` tree and presents. The Holiday layers are baked the first time Holiday Mode is switched on.
+- The supplied patch reports matching before/after screenshots for the solar farm, truck, quarters, and Holiday Mode; those comparisons were not repeated in this session.
+- Scene Graphics count with Holiday Mode on, same spot: 278 before, 161 now (Images 88 to 205).
+- Check `world.bedGfx` consumers: bed frames are Images now.
+- Not baked on purpose: anything cleared in a tick (rower, wheel, bike display, pod light/lid/dim, life-support dyn/glow, rover dy/glow, dish d, daynight out, hud arrow, dust, snow flakes, footprints, tree bulbs, truck wheels/glow).
+- **Not tested:** truck facing left in a drive, Holiday Mode off then on in one session, an old save with Holiday Mode on, real phone frame rate. Compare affected scenes and measure on a phone (Chrome remote debugging, Performance tab) before baking more.
+
 ## Latest session (2026-12-03): mobile gameplay zoom and deploy
 **Status: `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Phone browser check confirms the requested zoom.**
 - Increased phone gameplay zoom by 20% from the previous effective zoom: 390x844 now uses `0.6` instead of `0.5`; 600x580 uses `0.9` instead of `0.75`. Desktop and coarse-pointer tablet zoom are unchanged.

@@ -42,7 +42,12 @@ export function updateRadar(x: number, y: number, pick: RadarPick | null) {
   edge.style.left = `${50 + Math.cos(pick.angle) * 41}%`; edge.style.top = `${50 + Math.sin(pick.angle) * 41}%`;
   edge.style.transform = `translate(-50%,-50%) rotate(${pick.angle}rad)`;
 }
-const setBar = (el: Element, v: number, cls: string) => { el.classList.remove('warn', 'crit'); if (cls) el.classList.add(cls); (el.querySelector('.bar i') as HTMLElement).style.width = clamp(v, 0, 100) + '%'; };
+// The HUD refreshes 5 times a second, so every write below checks the DOM first and only touches it when the value changed.
+const setText = (el: Element, t: string) => { if (el.textContent !== t) el.textContent = t; };
+const setBar = (el: Element, v: number, cls: string) => {
+  if (el.classList.contains('warn') !== (cls === 'warn') || el.classList.contains('crit') !== (cls === 'crit')) { el.classList.remove('warn', 'crit'); if (cls) el.classList.add(cls); }
+  const fill = el.querySelector('.bar i') as HTMLElement, w = clamp(v, 0, 100) + '%'; if (fill.style.width !== w) fill.style.width = w;
+};
 export function fmtClock(h: number) { const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 6) * 10, ap = hh >= 12 ? 'PM' : 'AM'; let d = hh % 12; if (d === 0) d = 12; return `${d}:${String(mm).padStart(2, '0')} ${ap}`; }
 
 // The HUD refreshes 5 times a second. Only touch the DOM when the content changes, otherwise buttons inside
@@ -117,34 +122,37 @@ export function refreshHud(s: GameState) {
   for (const k of METERS) {
     const el = document.querySelector(`.meter[data-m="${k}"]`)!, v = s.res[k], cls = levelClass(v);
     if (cls === 'crit') alert = true;
-    setBar(el, v, cls); (el.querySelector('.m-val') as HTMLElement).textContent = String(Math.round(v));
-    const a = arrows(rate[k]); const re = el.querySelector('.m-rate') as HTMLElement; re.textContent = a.t; re.className = 'm-rate ' + a.c;
+    setBar(el, v, cls); setText(el.querySelector('.m-val')!, String(Math.round(v)));
+    const a = arrows(rate[k]); const re = el.querySelector('.m-rate') as HTMLElement, rc = 'm-rate ' + a.c; setText(re, a.t); if (re.className !== rc) re.className = rc;
   }
   { const fs = document.getElementById('food-sols-t'), fb = document.querySelector('#food-sols .bar i') as HTMLElement | null; // Step 24l: Sols of food left, never portions
-    if (fs) { const t = foodSolsText(s); if (fs.textContent !== t) fs.textContent = t; if (fb) fb.style.width = clamp(rationSolsLeft(s) / RATION_SOLS_START * 100, 0, 100) + '%'; } }
+    if (fs) { const t = foodSolsText(s); if (fs.textContent !== t) fs.textContent = t; if (fb) { const fw = clamp(rationSolsLeft(s) / RATION_SOLS_START * 100, 0, 100) + '%'; if (fb.style.width !== fw) fb.style.width = fw; } } }
   $('#hud-toggle').classList.toggle('alert', alert);
-  $('#clock').textContent = fmtClock(s.hour); $('#sol').textContent = String(s.sol);
+  setText($('#clock'), fmtClock(s.hour)); setText($('#sol'), String(s.sol));
   $('#outside').hidden = !s.outside;
   const wm = waterMeLabel(s), wmEl = document.getElementById('water-me'); // Step 15b: manual mode only
-  if (wmEl) { wmEl.hidden = !wm; if (wm) $('#water-me-text').textContent = `WATER ME · ${wm}`; }
+  if (wmEl) { wmEl.hidden = !wm; if (wm) setText($('#water-me-text'), `WATER ME · ${wm}`); }
   // Step 8d: the oxygen tank meter shows while the suit is worn and the player is outside, and again inside while it refills.
   const worn = s.ep ? s.suitOn : true, tankShown = worn && (s.outside || s.suit < 99.5), tank = $(s.ep ? '#epm-tank' : '#suit-m');
   $('#tank-wrap').hidden = !tankShown || !!s.ep; $('#epm-tank').hidden = !tankShown || !s.ep;
-  if (tankShown) { setBar(tank, s.suit, ''); tank.setAttribute('aria-valuenow', String(Math.round(s.suit))); const lv = tankLevel(s.suit); tank.classList.remove('tank-ok', 'tank-mid', 'tank-low', 'refilling'); tank.classList.add('tank-' + lv); if (!s.outside) tank.classList.add('refilling'); $('#suit-v').textContent = String(Math.round(s.suit)); }
-  if (s.outside) { setBar($('#rad-m'), s.rad, levelClass(s.rad)); $('#rad-v').textContent = String(Math.round(s.rad)); }
-  setBar($('#en-m'), s.energy, levelClass(s.energy)); $('#en-v').textContent = String(Math.round(s.energy));
+  if (tankShown) { setBar(tank, s.suit, ''); const sv = String(Math.round(s.suit)); if (tank.getAttribute('aria-valuenow') !== sv) tank.setAttribute('aria-valuenow', sv);
+    const lv = 'tank-' + tankLevel(s.suit), refill = !s.outside;
+    if (!tank.classList.contains(lv) || tank.classList.contains('refilling') !== refill || ['tank-ok', 'tank-mid', 'tank-low'].some(c => c !== lv && tank.classList.contains(c))) { tank.classList.remove('tank-ok', 'tank-mid', 'tank-low', 'refilling'); tank.classList.add(lv); if (refill) tank.classList.add('refilling'); }
+    setText($('#suit-v'), sv); }
+  if (s.outside) { setBar($('#rad-m'), s.rad, levelClass(s.rad)); setText($('#rad-v'), String(Math.round(s.rad))); }
+  setBar($('#en-m'), s.energy, levelClass(s.energy)); setText($('#en-v'), String(Math.round(s.energy)));
 
   refreshEpHud(s); ringUpdate(s);
   if (s.ep) { // Episode 1: the objective comes from the episode rules
     const o = objective(s);
-    $('.obj-title').textContent = o.title; $('#obj-count').textContent = `Sol ${s.sol}`;
+    setText($('.obj-title'), o.title); setText($('#obj-count'), `Sol ${s.sol}`);
     renderObjectives(s);
     return;
   }
   // objective = current stage. Chips = quick status of the four systems.
   const st = STAGES[s.stage - 1];
-  $('.obj-title').textContent = s.campaignComplete ? 'Sandbox: build your colony' : st.title;
-  $('#obj-count').textContent = s.campaignComplete ? '★' : `${s.stage}/${STAGES.length}`;
+  setText($('.obj-title'), s.campaignComplete ? 'Sandbox: build your colony' : st.title);
+  setText($('#obj-count'), s.campaignComplete ? '★' : `${s.stage}/${STAGES.length}`);
   const planted = s.plots.filter(p => p.crop).length, ready = s.plots.filter(p => p.crop && p.growth >= CROPS[p.crop].sols).length;
   const chips: [string, string, boolean][] = [['farm', 'Farm', planted > 0 && ready === 0], ['ls', 'Air & Water', r.o2 >= -0.05 && r.water >= -0.5], ['dish', 'Comms', s.solsSinceShipment >= 0], ['panel', 'Solar', solarEfficiency(s, env) > 0.4]];
   $('#chips').classList.remove('task-list');

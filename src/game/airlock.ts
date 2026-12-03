@@ -4,6 +4,7 @@
 // Metal and glass only. The meter shows NO numbers (no invented data).
 import Phaser from 'phaser';
 import { AIRLOCK_TILES, cycling, innerOpen, outerOpen, pressure, type Airlock } from '../core/airlock';
+import { bakeStatic } from './bake';
 
 const T = 32;
 // A 3x5 pixel font for the two meter ends (only the letters HAB and MARS need).
@@ -25,7 +26,7 @@ export function buildAirlock(scene: Phaser.Scene): AirlockArt {
   const outer = scene.add.graphics().setDepth((AIRLOCK_TILES.y1 + 1) * T + 4);
   const panelIn = scene.add.graphics().setDepth((AIRLOCK_TILES.y1 + 1) * T + 3);   // on the east wall tile (17,17), beside the inner door (above the wall row below it)
   const panelOut = scene.add.graphics().setDepth((AIRLOCK_TILES.y1 + 1) * T + 5);  // on the west wall tile (14,18), beside the outer door
-  const sign = (x: number, y: number) => { const g = scene.add.graphics().setDepth(19 * T + 7); r2(g, x, y, 22, 5, 0x15110a); for (let k = 0; k < 11; k++) r2(g, x + k * 2, y, 1, 5, k % 2 ? 0x15110a : 0xe8b923); }; // small hazard strip under each panel
+  const sign = (x: number, y: number) => { const g = scene.add.graphics().setDepth(19 * T + 7); r2(g, x, y, 22, 5, 0x15110a); for (let k = 0; k < 11; k++) r2(g, x + k * 2, y, 1, 5, k % 2 ? 0x15110a : 0xe8b923); bakeStatic(scene, g); }; // small hazard strip under each panel
 
   const door = (g: Phaser.GameObjects.Graphics, y0: number, open: number) => {
     g.clear();

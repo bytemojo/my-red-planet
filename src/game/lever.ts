@@ -1,6 +1,7 @@
 // Step 16a: the solar-panel lever on the control module's east wall (indoors). Pull it to STOW or put the panels back OUT.
 // Two art states: handle UP + cyan OUT light (panels out) / handle DOWN + amber STOWED light. Metal and plastic only.
 import type Phaser from 'phaser';
+import { bakeStatic } from './bake';
 
 const T = 32;
 export const LEVER = { wallX: 17, y: 6, zone: 'lever', label: 'Panel Lever' } as const;
@@ -17,6 +18,7 @@ export function buildLever(scene: Phaser.Scene): LeverArt {
   g.fillStyle(0x1d2740, 1); g.fillRect(px, py, 28, 46); g.lineStyle(1, 0x5f7fb0, 1); g.strokeRect(px + 0.5, py + 0.5, 27, 45);
   g.fillStyle(0x0b1428, 1); g.fillRect(px + 4, py + 14, 20, 4); // the slot the handle slides in
   g.fillStyle(0x8d99b3, 1); for (const [bx, by] of [[3, 3], [23, 3], [3, 41], [23, 41]]) g.fillRect(px + bx, py + by, 2, 2);
+  bakeStatic(scene, g);
   scene.add.text(px + 14, py + 7, 'PANELS', { fontFamily: 'Rajdhani, sans-serif', fontSize: '6px', fontStyle: '700', color: '#8ceaff' }).setOrigin(0.5).setDepth(depth + 1).setResolution(2);
   const handle = scene.add.graphics().setDepth(depth + 1), light = scene.add.graphics().setDepth(depth + 1);
   let on: boolean | null = null;

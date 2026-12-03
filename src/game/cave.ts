@@ -2,6 +2,7 @@
 // a mound of red rock with a stone arch, a dark opening, a faint cyan glow far inside that slowly breathes,
 // loose rocks on the apron and a small metal hazard sign. The static art is drawn once; only the glow redraws (about 5 times a second).
 import type Phaser from 'phaser';
+import { bakeStatic } from './bake';
 
 const T = 32;
 /** The art box is the click box (layout.ts CLICK_BOXES.cave) and the solid rock body is its top two rows (layout.ts block(38,24,3,2)). */
@@ -64,6 +65,7 @@ export function buildCave(scene: Phaser.Scene): CaveArt {
   st.fillStyle(0x24365a, 1); st.fillTriangle(sx, sy - 40, sx - 15, sy - 14, sx + 15, sy - 14);
   st.fillStyle(0xffb340, 1); st.fillTriangle(sx, sy - 37, sx - 12, sy - 16, sx + 12, sy - 16);
   st.fillStyle(0x24100a, 1); st.fillRect(sx - 1, sy - 31, 3, 9); st.fillRect(sx - 1, sy - 20, 3, 3);
+  bakeStatic(scene, st);
   // glow layers: a faint cyan light far inside, drawn additively
   const glow = scene.add.graphics().setDepth(CAVE.depth + 1).setBlendMode(1 as unknown as Phaser.BlendModes); // ADD
   let last = -1;

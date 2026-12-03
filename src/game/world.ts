@@ -19,6 +19,7 @@ import { DUST_PUFFS, craterOps, dustPuff, groundTileOps, rockShadowOps, type Op 
 import { cropStateFor } from './pixelart';
 import { buildHolidayWorld } from './holiday-world';
 import { buildHolidayDecor } from './holiday-decor';
+import { bakeStatic } from './bake';
 export { T, W, H };
 export const world: any = { ready: false };
 export function buildWorld(scene: any, ctx: any) {
@@ -54,6 +55,7 @@ const { clamp } = ctx; const S = ctx.S;
  // ground shadows
  const shade=(x,y,w,h)=>{gg.fillStyle(0,.28);gg.fillRect(x+3,y+h-4,w,9)};
  farmBeds.forEach(([x,y])=>shade(x*T,y*T,2*T,2*T));shade(19*T,3*T,3*T,2*T);shade(24*T,3*T,3*T,2*T);shade(20*T,16*T,6*T,T);shade(15*T,3*T,2*T,T);panelsPos.forEach(([x,y])=>shade(x*T,y*T,3*T,2*T));shade(33*T,21*T,3*T,2*T);shade(31*T,8*T,2*T,2*T);
+ bakeStatic(scene,gg); // the whole ground in one texture instead of thousands of redrawn tiles
 
  /* walls and ridge (row graphics for depth sorting) */
  const rows=Array.from({length:H},(_,y)=>scene.add.graphics().setDepth((y+1)*T));
@@ -64,6 +66,8 @@ const { clamp } = ctx; const S = ctx.S;
   else{g.fillStyle(0x39d9ff,.28);g.fillRect(px,py+T-HG-8,T,HG+8);g.fillStyle(0xffffff,.35);g.fillRect(px+5,py+T-HG-6,2,HG+4);g.fillRect(px+13,py+T-HG-6,1,HG+4);g.fillStyle(0x6f8fb8,.55);g.fillRect(px,py-HG,T,6);g.fillStyle(0x6f8fb8,.7);g.fillRect(px,py+T-4,T,4)}}
  // rocks
  rocks.forEach(([x,y,w,r])=>{const g=rows[y],px=x*T,py=y*T,pw=w*T;g.fillStyle(0x4a2216,1);g.fillRect(px+2,py+T-14,pw-4,14);g.fillStyle(0x7a3c26,1);g.fillRect(px+3,py-8,pw-6,T-4);g.fillStyle(0xa8573a,1);g.fillRect(px+8,py-8,pw-18,8);g.fillStyle(0xd08460,.5);g.fillRect(px+10,py-6,8+r*6,3)});
+ // batch 3: each row is finished here and never redrawn, so bake it (empty rows are just removed)
+ rows.forEach(g=>g.commandBuffer.length?bakeStatic(scene,g):g.destroy());
 
  /* object builder */
  const obj=(bottom)=>scene.add.graphics().setDepth(bottom);
@@ -103,7 +107,7 @@ const { clamp } = ctx; const S = ctx.S;
   else if(plot.crop){const on=Math.sin(t/260)>-.2;d.fillStyle(0xffb340,on?.3:.1);d.fillCircle(cx,cy,4.5);d.fillStyle(0xffb340,on?1:.45);d.fillCircle(cx,cy,2.5)} // amber: thirsty
   else{d.fillStyle(0x2f6a4a,1);d.fillCircle(cx,cy,2.5)} // empty bed: idle
  };
- farmBeds.forEach(([x,y],bi)=>{const px=x*T,py=y*T,g=obj((y+2)*T);box(g,px,py,2*T,2*T,12,0x34425f,0x6b7a99);drawBedFrame(g,px,py);let wet=-1;const bl=label(`BED ${bi+1}`,px+32,py+58,'#8ceaff',6).setDepth((y+2)*T+3).setVisible(false);bedGfx.push(g);
+ farmBeds.forEach(([x,y],bi)=>{const px=x*T,py=y*T,g0=obj((y+2)*T);box(g0,px,py,2*T,2*T,12,0x34425f,0x6b7a99);drawBedFrame(g0,px,py);const g=bakeStatic(scene,g0);let wet=-1;const bl=label(`BED ${bi+1}`,px+32,py+58,'#8ceaff',6).setDepth((y+2)*T+3).setVisible(false);bedGfx.push(g);
   const d=obj((y+2)*T+1);bedGfx.push(d);
   const sprouts=Array.from({length:6},(_,i)=>scene.add.image(px+10+(i%3)*22,py+27+Math.floor(i/3)*21,'crop_lettuce_0').setOrigin(.5,1).setDepth((y+2)*T+2).setVisible(false));
   const bub=scene.add.image(px+T,py-6,'icons','bubble_water').setOrigin(.5,1).setDepth(9600).setVisible(false);
@@ -120,10 +124,10 @@ const { clamp } = ctx; const S = ctx.S;
  {world.lifeArt=buildLifeSupport(scene);
   label('O₂ MAKER',20.5*T,5.35*T,'#bfe8ff',10);label('WATER MAKER',25.5*T,5.35*T,'#bfe8ff',10)}
  // control module + holo mars
- {const g=obj(4*T);box(g,15*T,3*T,2*T,T,22,0x93a8cc,0x24365a);g.fillStyle(0x39d9ff,.9);g.fillRect(15*T+6,3*T-22+8,2*T-12,10);g.fillStyle(0x0a1a33,1);g.fillRect(15*T+8,3*T-22+10,2*T-16,6);
+ {const g=obj(4*T);box(g,15*T,3*T,2*T,T,22,0x93a8cc,0x24365a);g.fillStyle(0x39d9ff,.9);g.fillRect(15*T+6,3*T-22+8,2*T-12,10);g.fillStyle(0x0a1a33,1);g.fillRect(15*T+8,3*T-22+10,2*T-16,6);bakeStatic(scene,g);
   const d=obj(4*T+2);dyn.push(t=>{d.clear();const cx=16*T,cy=3*T-46;d.fillStyle(0x39d9ff,.14);d.fillTriangle(cx-10,3*T-22,cx+10,3*T-22,cx,cy+14);d.fillStyle(0xc1502e,.8);d.fillCircle(cx,cy,12);d.lineStyle(1,0x8ceaff,.9);d.strokeCircle(cx,cy,12);const w=Math.abs(Math.cos(t/700))*12;d.strokeEllipse(cx,cy,w*2,24);d.strokeEllipse(cx,cy,24,8)})}
  // comms console
- {const g=obj(17*T);box(g,20*T,16*T,3*T,T,18,0x93a8cc,0x24365a);g.fillStyle(0x0a1a33,1);g.fillRect(20*T+16,16*T-18-22,3*T-32,22);g.fillStyle(0x39d9ff,.25);g.fillRect(20*T+18,16*T-18-20,3*T-36,18);
+ {const g=obj(17*T);box(g,20*T,16*T,3*T,T,18,0x93a8cc,0x24365a);g.fillStyle(0x0a1a33,1);g.fillRect(20*T+16,16*T-18-22,3*T-32,22);g.fillStyle(0x39d9ff,.25);g.fillRect(20*T+18,16*T-18-20,3*T-36,18);bakeStatic(scene,g);
   const d=obj(17*T+1);dyn.push(t=>{d.clear();d.lineStyle(2,0x8ceaff,1);d.beginPath();for(let i=0;i<=40;i++){const x=20*T+20+i*(3*T-40)/40,y=16*T-18-11+Math.sin(i*.6+t/200)*5*Math.sin(i/6+t/900);i?d.lineTo(x,y):d.moveTo(x,y)}d.strokePath();d.fillStyle(Math.sin(t/300)>0?0x4dffb0:0x14402f,1);d.fillRect(20*T+6,16*T-18+4,5,5)});
   label('COMMS LINK',21.5*T,14.3*T,'#8ceaff',8).setData('room','comms')}
  // dish outside (Step 26c: art + rotation live in game/dish.ts)
@@ -132,12 +136,12 @@ const { clamp } = ctx; const S = ctx.S;
  // ---- crew quarters (quarantined med bay): four small rooms behind the glass, see quarters.ts
  world.crew=buildQuarters(scene,(x,y)=>blocked[y]?.[x]??true); // Step 24h: crew obey the same collision grid as the player
  // intercom and meal hatch are mounted on the corridor side of the glass wall
- const intercom=obj(13*T+2);intercom.fillStyle(0x172841,1);intercom.fillRoundedRect(8.5*T-9,12*T+2,18,23,3);intercom.lineStyle(1,0x39d9ff,.85);intercom.strokeRoundedRect(8.5*T-9,12*T+2,18,23,3);intercom.fillStyle(0x39d9ff,.9);intercom.fillCircle(8.5*T,12*T+9,3);intercom.fillStyle(0xaebbd3,.8);for(let i=0;i<3;i++)intercom.fillRect(8.5*T-5+i*4,12*T+16,2,4);
- const hatch=obj(13*T+2);hatch.fillStyle(0x24365a,1);hatch.fillRoundedRect(11.5*T-16,12*T,32,26,3);hatch.lineStyle(1,0xffd24a,.9);hatch.strokeRoundedRect(11.5*T-16,12*T,32,26,3);hatch.fillStyle(0x0a1a33,1);hatch.fillRect(11.5*T-12,12*T+4,24,12);hatch.fillStyle(0xffd24a,.9);hatch.fillRect(11.5*T-12,12*T+19,24,3);
+ const intercom=obj(13*T+2);intercom.fillStyle(0x172841,1);intercom.fillRoundedRect(8.5*T-9,12*T+2,18,23,3);intercom.lineStyle(1,0x39d9ff,.85);intercom.strokeRoundedRect(8.5*T-9,12*T+2,18,23,3);intercom.fillStyle(0x39d9ff,.9);intercom.fillCircle(8.5*T,12*T+9,3);intercom.fillStyle(0xaebbd3,.8);for(let i=0;i<3;i++)intercom.fillRect(8.5*T-5+i*4,12*T+16,2,4);bakeStatic(scene,intercom);
+ const hatch=obj(13*T+2);hatch.fillStyle(0x24365a,1);hatch.fillRoundedRect(11.5*T-16,12*T,32,26,3);hatch.lineStyle(1,0xffd24a,.9);hatch.strokeRoundedRect(11.5*T-16,12*T,32,26,3);hatch.fillStyle(0x0a1a33,1);hatch.fillRect(11.5*T-12,12*T+4,24,12);hatch.fillStyle(0xffd24a,.9);hatch.fillRect(11.5*T-12,12*T+19,24,3);const hatchImg=bakeStatic(scene,hatch);
  const hatchLight=obj(13*T+3);dyn.push(t=>{hatchLight.clear();const st=ctx.state();if(!st)return;const hungry=!st.flags.quarantine_over&&Object.values(st.crew).some(c=>c.hunger>=50);hatchLight.fillStyle(hungry?0xffb340:0x4dffb0,hungry?.6+.4*Math.sin(t/180):1);hatchLight.fillRect(11.5*T+9,12*T+4,4,4)});
  label('INTERCOM',8.5*T,11.55*T,'#8ceaff',8);label('MEAL HATCH',11.5*T,11.55*T,'#ffd79a',8);
  const bayLabel=label('QUARANTINE · KEEP OUT',6.4*T,12.45*T,'#ff9fb2',9);
- world.setQuarantine=(over)=>{bayLabel.setText(over?'CREW QUARTERS':'QUARANTINE · KEEP OUT').setColor(over?'#9dffb0':'#ff9fb2');hatch.setVisible(!over);hatchLight.setVisible(!over)};
+ world.setQuarantine=(over)=>{bayLabel.setText(over?'CREW QUARTERS':'QUARANTINE · KEEP OUT').setColor(over?'#9dffb0':'#ff9fb2');hatchImg.setVisible(!over);hatchLight.setVisible(!over)};
  // kitchen (Step 2b appliances), now in the SE corner of the indoor farm: x12-13,y7-9, open on the west and south (no walls there). North wall counter (blocked row y7): electric heater + sink on top, two food lockers in front.
  // Wall face: microwave with status lamps, clear snap-lid bins. White table (16,8) (blocked) = tray station. Glass serving window on the south wall. All electric.
  // Depth rules: wall row y draws at (y+1)*T and the player at its feet y. Wall-face art sits just above the wall row (7*T+1),
@@ -149,7 +153,7 @@ const { clamp } = ctx; const S = ctx.S;
   fl.fillStyle(0x8a4e3b,.85);fl.fillRect(K0-T+2,8*T+10,2*T-2,14);fl.fillStyle(0xffb340,.7);fl.fillRect(K0-T+2,8*T+10,2*T-2,2);fl.fillRect(K0-T+2,8*T+22,2*T-2,2);
   // open kitchen corner: hazard-dash floor edge on the front (south) and the greenhouse side (west) instead of walls
   for(let k=0;k<8;k++){fl.fillStyle(k%2?0x15110a:0xe8b923,1);fl.fillRect(K0+k*8,10*T-4,8,4)}for(let k=0;k<12;k++){fl.fillStyle(k%2?0x15110a:0xe8b923,1);fl.fillRect(K0,7*T+k*8,4,8)}
-  fl.fillStyle(0x000000,.28);fl.fillRect(TX+5,TY+T-7,24,6);
+  fl.fillStyle(0x000000,.28);fl.fillRect(TX+5,TY+T-7,24,6);bakeStatic(scene,fl);
   // wall face above the counter
   const wl=obj(7*T+1);
   wl.fillStyle(0x5a7396,1);wl.fillRect(K0+2,6*T-8,KW-4,38);wl.fillStyle(0xe3ecff,.5);wl.fillRect(K0+2,6*T-8,KW-4,1);
@@ -163,7 +167,7 @@ const { clamp } = ctx; const S = ctx.S;
   wl.fillStyle(0xffb340,1);wl.fillRect(K0+29,6*T+5,4,3);wl.fillStyle(0x39d9ff,1);wl.fillRect(K0+29,6*T+9,4,3);
   // shelf with two clear snap-lid ingredient bins (coloured tags)
   wl.fillStyle(0x9fb4d6,1);wl.fillRect(K0+39,6*T+14,22,2);
-  [[K0+41,0xffb340],[K0+51,0x4dffb0]].forEach(([x,c])=>{wl.fillStyle(0xd7ecff,.5);wl.fillRect(x,6*T+4,8,10);wl.fillStyle(0xb5c4dc,.8);wl.fillRect(x+1,6*T+9,6,4);wl.fillStyle(0xdfe9f7,1);wl.fillRect(x-1,6*T+3,10,3);wl.fillStyle(c,1);wl.fillRect(x+2,6*T+7,4,2);wl.lineStyle(1,0x8ceaff,.5);wl.strokeRect(x+.5,6*T+4.5,7,9)});
+  [[K0+41,0xffb340],[K0+51,0x4dffb0]].forEach(([x,c])=>{wl.fillStyle(0xd7ecff,.5);wl.fillRect(x,6*T+4,8,10);wl.fillStyle(0xb5c4dc,.8);wl.fillRect(x+1,6*T+9,6,4);wl.fillStyle(0xdfe9f7,1);wl.fillRect(x-1,6*T+3,10,3);wl.fillStyle(c,1);wl.fillRect(x+2,6*T+7,4,2);wl.lineStyle(1,0x8ceaff,.5);wl.strokeRect(x+.5,6*T+4.5,7,9)});bakeStatic(scene,wl);
   label('KITCHEN',K0+49,6*T-2,'#ffd79a',6).setDepth(7*T+2).setData('room','kitchen');
   // kitchen east wall (tile 14,7): prohibition sign (crossed circle). Its wall row draws at 8*T, so this art sits at 8*T+1 (it was hidden at 7*T+1)
   const wd=obj(8*T+1);
@@ -175,17 +179,18 @@ const { clamp } = ctx; const S = ctx.S;
    wd.fillStyle(0x39d9ff,1);wd.fillTriangle(px+8,ty,px+5.5,ty+4,px+10.5,ty+4);wd.fillCircle(px+8,ty+5,2.5);
    wd.fillStyle(0xffb340,1);wd.fillTriangle(px+17,ty,px+13.5,ty+4.5,px+16.5,ty+4.5);wd.fillTriangle(px+14.5,ty+8,px+18.5,ty+3,px+15.5,ty+3);
    wd.lineStyle(1.5,0x4dffb0,1);wd.strokeCircle(px+24,ty+4.5,3.5);wd.beginPath();wd.moveTo(px+24,ty+4.5);wd.lineTo(px+24,ty+2);wd.moveTo(px+24,ty+4.5);wd.lineTo(px+26,ty+4.5);wd.strokePath()}
+  bakeStatic(scene,wd);
   // counter (blocked): bright worktop, two food lockers in the front (vents, handle, colour tag)
   const ct=obj(8*T);box(ct,K0,7*T,KW,T,12,0xc7d3e6,0x34476b);
   [[K0+2,0xffb340],[K0+34,0x4dffb0]].forEach(([x,c])=>{ct.fillStyle(0x4b628a,1);ct.fillRect(x,7*T+21,28,9);ct.fillStyle(0x7d97c2,1);ct.fillRect(x,7*T+21,28,1);ct.fillStyle(0x1e2f4d,1);for(let k=0;k<4;k++)ct.fillRect(x+3+k*3,7*T+23,1,5);ct.fillStyle(0xe3ecff,1);ct.fillRect(x+18,7*T+23,2,6);ct.fillStyle(c,1);ct.fillRect(x+22,7*T+24,4,4)});
-  ct.fillStyle(0x233957,1);ct.fillRect(K0+31,7*T+14,2,16);
+  ct.fillStyle(0x233957,1);ct.fillRect(K0+31,7*T+14,2,16);bakeStatic(scene,ct);
   // on the worktop: ELECTRIC HEATER (left, in front of the cook marker at tile 15,8), sink with tap (right)
   const ci=obj(8*T+1);
   ci.fillStyle(0x2b405f,1);ci.fillRect(K0+4,7*T-1,24,15);ci.fillStyle(0x101a32,1);ci.fillRect(K0+7,7*T+2,18,9);
   ci.lineStyle(2,0xffb340,.95);ci.strokeCircle(K0+16,7*T+6,4.2);ci.lineStyle(1.5,0xffd27a,.9);ci.strokeCircle(K0+16,7*T+6,2.2);ci.fillStyle(0xfff0c8,.9);ci.fillCircle(K0+16,7*T+6,.9);
   ci.fillStyle(0x6f89b3,1);for(let k=0;k<4;k++)ci.fillRect(K0+7+k*4,7*T+12,3,1);ci.fillStyle(0xffb340,1);ci.fillRect(K0+25,7*T+12,2,2);
   ci.fillStyle(0xaebbd3,1);ci.fillRect(K0+35,7*T+0,24,14);ci.fillStyle(0x5e7697,1);ci.fillRect(K0+38,7*T+3,18,8);ci.fillStyle(0x7fb8e6,.55);ci.fillRect(K0+39,7*T+8,16,2);ci.fillStyle(0x233957,1);ci.fillCircle(K0+52,7*T+7,1.2);
-  ci.lineStyle(2,0x8ceaff,.9);ci.beginPath();ci.arc(K0+47,7*T-2,5,Math.PI,Math.PI*2);ci.strokePath();ci.fillStyle(0x39d9ff,.75);ci.fillRect(K0+52,7*T-2,2,5);ci.fillStyle(0x39d9ff,1);ci.fillRect(K0+40,7*T+0,3,2);ci.fillStyle(0xe3ecff,1);ci.fillRect(K0+52,7*T+0,3,2);
+  ci.lineStyle(2,0x8ceaff,.9);ci.beginPath();ci.arc(K0+47,7*T-2,5,Math.PI,Math.PI*2);ci.strokePath();ci.fillStyle(0x39d9ff,.75);ci.fillRect(K0+52,7*T-2,2,5);ci.fillStyle(0x39d9ff,1);ci.fillRect(K0+40,7*T+0,3,2);ci.fillStyle(0xe3ecff,1);ci.fillRect(K0+52,7*T+0,3,2);bakeStatic(scene,ci);
   // SERVING TRAY STATION (table at 16,8): white plastic top, pedestal, two stools, a 5-well tray, cyan ready strip
   const tb=obj(9*T);
   tb.fillStyle(0xaebbd3,1);tb.fillRect(TX+1,TY+T-12,6,6);tb.fillRect(TX+T-7,TY+T-12,6,6);tb.fillStyle(0xdfe6f1,1);tb.fillRect(TX+1,TY+T-13,6,2);tb.fillRect(TX+T-7,TY+T-13,6,2);
@@ -193,16 +198,16 @@ const { clamp } = ctx; const S = ctx.S;
   box(tb,TX+3,TY+11,26,16,8,0xf3f6fa,0xb7c2d3);
   tb.fillStyle(0xd5deea,1);tb.fillRect(TX+6,TY+4,20,11);tb.lineStyle(1,0x8ca0bf,1);tb.strokeRect(TX+6.5,TY+4.5,19,10);
   [[TX+7.5,TY+5.5],[TX+13.5,TY+5.5],[TX+19.5,TY+5.5],[TX+10.5,TY+10.5],[TX+16.5,TY+10.5]].forEach(([x,y])=>{tb.fillStyle(0x9db0cc,1);tb.fillRect(x,y,5,4);tb.fillStyle(0xeaf3ff,1);tb.fillRect(x,y,5,1)});
-  tb.fillStyle(0x39d9ff,1);tb.fillRect(TX+8,TY+22,16,2);tb.fillStyle(0x8a9bb5,1);tb.fillRect(TX+12,TY+25,8,1);
+  tb.fillStyle(0x39d9ff,1);tb.fillRect(TX+8,TY+22,16,2);tb.fillStyle(0x8a9bb5,1);tb.fillRect(TX+12,TY+25,8,1);bakeStatic(scene,tb);
   // floor stencil on the open front edge, readable from the corridor
   label('ELECTRIC · NO FLAME',K0+KW/2,9*T+17,'#8ceaff',6).setDepth(2);
   // the one idle animation: the heater coil glows and pulses
   const kd=obj(8*T+2);dyn.push(t=>{kd.clear();const pulse=.16+.08*Math.sin(t/280);kd.fillStyle(0xffb340,pulse);kd.fillCircle(K0+16,7*T+6,10);kd.fillStyle(0xffb340,pulse*.7);kd.fillCircle(K0+16,7*T+6,5)});
  }
  // solar panels
- const dustGs=[],panelGs=[];panelsPos.forEach(([x,y],i)=>{const px=x*T,py=y*T,g=obj((y+2)*T);panelGs.push(g);g.fillStyle(0x222b44,1);g.fillRect(px+6,py+2*T-6,6,6);g.fillRect(px+3*T-12,py+2*T-6,6,6);box(g,px,py,3*T,2*T,10,0x1f4f96,0x1a2442);
-  g.fillStyle(0x9fb4d6,1);g.fillRect(px,py-10,3*T,2);g.fillRect(px,py+2*T-12,3*T,2);g.lineStyle(1,0x7fb4ff,.45);for(let c=1;c<6;c++)g.lineBetween(px+c*16,py-10,px+c*16,py+2*T-10);for(let r=1;r<4;r++)g.lineBetween(px,py-10+r*16,px+3*T,py-10+r*16);
-  const dg=obj((y+2)*T+.5);dg.fillStyle(0xd09a68,1);dg.fillRect(px,py-10,3*T,2*T);dg.fillStyle(0xa8703f,1);for(let k=0;k<14;k++)dg.fillRect(px+((k*37+i*11)%88),py-10+((k*23+i*7)%58),9,4);dustGs.push(dg);
+ const dustGs=[],panelGs=[];panelsPos.forEach(([x,y],i)=>{const px=x*T,py=y*T,g=obj((y+2)*T);g.fillStyle(0x222b44,1);g.fillRect(px+6,py+2*T-6,6,6);g.fillRect(px+3*T-12,py+2*T-6,6,6);box(g,px,py,3*T,2*T,10,0x1f4f96,0x1a2442);
+  g.fillStyle(0x9fb4d6,1);g.fillRect(px,py-10,3*T,2);g.fillRect(px,py+2*T-12,3*T,2);g.lineStyle(1,0x7fb4ff,.45);for(let c=1;c<6;c++)g.lineBetween(px+c*16,py-10,px+c*16,py+2*T-10);for(let r=1;r<4;r++)g.lineBetween(px,py-10+r*16,px+3*T,py-10+r*16);panelGs.push(bakeStatic(scene,g));
+  const dg=obj((y+2)*T+.5);dg.fillStyle(0xd09a68,1);dg.fillRect(px,py-10,3*T,2*T);dg.fillStyle(0xa8703f,1);for(let k=0;k<14;k++)dg.fillRect(px+((k*37+i*11)%88),py-10+((k*23+i*7)%58),9,4);dustGs.push(bakeStatic(scene,dg));
   const gl=obj((y+2)*T+1);dyn.push(t=>{gl.clear();const p=((t/2200+i*.13)%1);gl.fillStyle(0xffffff,.28*(1-p)*(S&&S.eff>.9?1:.5));gl.fillRect(px+p*3*T-10,py-10,10,2*T)})});
  world.dust=()=>dustGs.forEach(d=>d.setAlpha(world.stowed?0:clamp((1-S.eff)*1.5,0,.75)));
  const stowLabel=label('PANELS STOWED',19*T,22.5*T,'#ffb340',12).setVisible(false);world.stowed=false;
@@ -213,14 +218,14 @@ const { clamp } = ctx; const S = ctx.S;
  // ---- rover bay (appears when built), extra buildings, cave mouth
  const roverObjs=[];world.roverArt=buildRover(scene);roverObjs.push(label('ROVER BAY',34.5*T,24*T,'#ffd79a',11)); // Step 28c: the parked broken rover is always there (rover.ts); only the ROVER BAY label waits for the building
  const bld={};
- {const g=obj(14*T);[[32,12],[36,12]].forEach(([x,y])=>{box(g,x*T,y*T,3*T,2*T,10,0x1f4f96,0x1a2442);g.fillStyle(0x9fb4d6,1);g.fillRect(x*T,y*T-10,3*T,2)});bld.solar_2=[g,label('SOLAR ARRAY 2',35*T,14.7*T,'#ffd79a',10)]}
- {const g=obj(18*T);box(g,31*T,16*T,2*T,2*T,18,0xaebbd3,0x3d4f75);g.fillStyle(0x39d9ff,.6);g.fillCircle(32*T,16*T-10,10);bld.recycler=[g,label('WATER RECYCLER',32*T,18.6*T,'#bfe8ff',10)]}
- {const g=obj(18*T);box(g,36*T,16*T,3*T,2*T,22,0x5d6f8f,0x2a3550);g.fillStyle(0x0a1a33,1);g.fillRect(36*T+34,16*T-22+14,28,30);bld.shelter=[g,label('RADIATION SHELTER',37.5*T,18.6*T,'#d9c0ff',10)]}
+ {const g=obj(14*T);[[32,12],[36,12]].forEach(([x,y])=>{box(g,x*T,y*T,3*T,2*T,10,0x1f4f96,0x1a2442);g.fillStyle(0x9fb4d6,1);g.fillRect(x*T,y*T-10,3*T,2)});bld.solar_2=[bakeStatic(scene,g),label('SOLAR ARRAY 2',35*T,14.7*T,'#ffd79a',10)]}
+ {const g=obj(18*T);box(g,31*T,16*T,2*T,2*T,18,0xaebbd3,0x3d4f75);g.fillStyle(0x39d9ff,.6);g.fillCircle(32*T,16*T-10,10);bld.recycler=[bakeStatic(scene,g),label('WATER RECYCLER',32*T,18.6*T,'#bfe8ff',10)]}
+ {const g=obj(18*T);box(g,36*T,16*T,3*T,2*T,22,0x5d6f8f,0x2a3550);g.fillStyle(0x0a1a33,1);g.fillRect(36*T+34,16*T-22+14,28,30);bld.shelter=[bakeStatic(scene,g),label('RADIATION SHELTER',37.5*T,18.6*T,'#d9c0ff',10)]}
  world.truckArt=buildTruck(scene); // Step 28g: the truck is parked on the truck bay pad (placement + driving come in 28h)
  const caveObjs=[];world.caveArt=buildCave(scene);caveObjs.push(label('CANDIDATE CAVE',39.5*T,23.4*T,'#ffd79a',10)); // Step 28e: the cave art is ALWAYS visible (game/cave.ts); only the label waits for the unlock
  world.sync=()=>{const st=ctx.state();if(!st)return;world.setSuit(!!st.suitOn&&!st.outside);world.stow(!!(st.ep&&st.ep.panelsStowed));roverObjs.forEach(o=>o.setVisible(st.buildings.includes('rover_bay')));for(const k of Object.keys(bld))bld[k].forEach(o=>o.setVisible(st.buildings.includes(k)));caveObjs.forEach(o=>o.setVisible(!!st.flags.cave_unlocked));world.setQuarantine(!!st.flags.quarantine_over)};
  // suit rack on the hallway wall, on the way to the airlock
- {const g=obj(17*T+1);g.fillStyle(0x24365a,1);g.fillRect(17*T-10,16*T-30,10,40);g.lineStyle(1,0x39d9ff,.6);g.strokeRect(17*T-10+.5,16*T-30+.5,9,39);const hang=obj(17*T+2);hang.fillStyle(0xeaf4ff,1);hang.fillRoundedRect(17*T-9,16*T-26,8,20,2);hang.fillStyle(0x203b67,1);hang.fillRoundedRect(17*T-8,16*T-27,6,5,2);hang.fillStyle(0x54d8f3,1);hang.fillRect(17*T-7,16*T-26,4,2);label('SUIT RACK',16*T,15.5*T,'#8ceaff',8);world.setSuit=(worn)=>hang.setVisible(!worn)}
+ {const g=obj(17*T+1);g.fillStyle(0x24365a,1);g.fillRect(17*T-10,16*T-30,10,40);g.lineStyle(1,0x39d9ff,.6);g.strokeRect(17*T-10+.5,16*T-30+.5,9,39);const hang=obj(17*T+2);hang.fillStyle(0xeaf4ff,1);hang.fillRoundedRect(17*T-9,16*T-26,8,20,2);hang.fillStyle(0x203b67,1);hang.fillRoundedRect(17*T-8,16*T-27,6,5,2);hang.fillStyle(0x54d8f3,1);hang.fillRect(17*T-7,16*T-26,4,2);bakeStatic(scene,g);const hangImg=bakeStatic(scene,hang);label('SUIT RACK',16*T,15.5*T,'#8ceaff',8);world.setSuit=(worn)=>hangImg.setVisible(!worn)}
  label('INDOOR FARM',9.5*T,5.55*T,'#9dffb0',8).setData('room','farm');label('CONTROL MODULE',16*T,5.1*T,'#ffd79a',7).setDepth(6*T+2).setData('room','control');label('AIRLOCK',16*T,17.25*T,'#ffd24a',8).setData('room','airlock');
  /* player */
  const sg=scene.make.graphics({x:0,y:0,add:false});sg.fillStyle(0,.35);sg.fillEllipse(10,4,18,7);sg.generateTexture('shadow',20,8);sg.destroy();

@@ -3,6 +3,7 @@
 // world.ts builds the walls and applies WING_BLOCKS; this file draws the furniture.
 import Phaser from 'phaser';
 import { prefersReducedMotion } from './effects';
+import { bakeStatic } from './bake';
 
 const T = 32;
 // Furniture footprints (collision) live in layout.ts so tests can import them without Phaser.
@@ -68,6 +69,7 @@ export function drawLab(scene: Phaser.Scene) {
     if (h > 6) { r2(shelf, bx + 3, byy + 6, 4, 2, [0xb0643c, 0x8d99b3, 0xd9b38a][(row + i) % 3]); r2(shelf, bx + 8, byy + 7, 3, 2, 0x6b7894); } r2(shelf, bx + 5, byy + 3, 6, 2, tag); } });
   const badge = scene.add.graphics().setDepth(16 * T);                                     // radiation badge reader on the west wall (unchanged)
   r2(badge, 30 * T + 2, 15 * T - 6, 14, 20, 0x24365a); r2(badge, 30 * T + 4, 15 * T - 2, 10, 6, 0x4dffb0);
+  bakeStatic(scene, lab); bakeStatic(scene, shelf); bakeStatic(scene, badge); // finished furniture: one texture each (see bake.ts)
   label(scene, 'SCIENCE LAB', 32.5 * T, 15.6 * T, '#bfe8ff', 7).setData('room', 'lab');
 }
 
@@ -98,6 +100,7 @@ export function buildWing(scene: Phaser.Scene, getPlayer?: () => { x: number; y:
     r2(wall, mx, my, 54, 24, 0x8d99b3); r2(wall, mx + 2, my + 2, 50, 20, 0x2a4a6e); r2(wall, mx + 2, my + 2, 50, 20, 0x9fd8ff, 0.3);
     wall.lineStyle(2, 0xffffff, 0.45); wall.lineBetween(mx + 8, my + 21, mx + 20, my + 3); wall.lineBetween(mx + 24, my + 21, mx + 30, my + 13); r2(wall, mx + 2, my + 21, 50, 1, 0x5b6b8c);
   }
+  bakeStatic(scene, mats); bakeStatic(scene, poster); bakeStatic(scene, matFx); bakeStatic(scene, wall);
   const screen = scene.add.graphics().setDepth(3 * T + 1); // cyan wall display: heart-rate trace + 2 HRS/DAY bar
   const drawScreen = (t: number) => {
     screen.clear(); const sx = 35.15 * T, sy = 3 * T - 26;
@@ -112,6 +115,7 @@ export function buildWing(scene: Phaser.Scene, getPlayer?: () => { x: number; y:
   r2(anchors, 30.05 * T, 3 * T - 18, 62, 5, 0x8d99b3); r2(anchors, 30.05 * T, 3 * T - 18, 62, 1, 0xe3ecff); r2(anchors, 30.05 * T, 3 * T - 14, 62, 1, 0x4a5876);
   for (const ax of [30.55, 31.45]) { r2(anchors, ax * T - 5, 3 * T - 14, 10, 8, 0x8d99b3); r2(anchors, ax * T - 2, 3 * T - 11, 4, 2, 0x2a3550); r2(anchors, ax * T - 4, 3 * T - 13, 1, 1, 0xe3ecff); r2(anchors, ax * T + 3, 3 * T - 13, 1, 1, 0xe3ecff); }
   for (const [px, col] of [[30.2, 0xff6b6b], [31.85, 0x6bb6ff]] as const) { anchors.lineStyle(2, col, 1); anchors.strokeCircle(px * T, 3 * T - 6, 4); r2(anchors, px * T - 1, 3 * T - 12, 2, 4, 0x4a5876); } // spare loops on pegs
+  bakeStatic(scene, anchors);
   const bands = scene.add.graphics().setDepth(4 * T);
   const drawBands = (pull: boolean) => {
     bands.clear();
@@ -134,6 +138,7 @@ export function buildWing(scene: Phaser.Scene, getPlayer?: () => { x: number; y:
   r2(bike, 34.6 * T - 4, 4 * T - 4, 6, 26, 0x8d99b3); r2(bike, 34.6 * T - 12, 4 * T - 8, 22, 5, 0x31405e); // handlebar
   r2(bike, bx + 4, 4 * T + 10, 26, 3, 0xffb340);                                                      // waist strap
   r2(bike, 34.6 * T - 14, 4 * T - 22, 26, 13, 0x31405e); r2(bike, 34.6 * T - 12, 4 * T - 20, 22, 9, 0x07142a); // display housing
+  bakeStatic(scene, bike);
   const bikeDisp = scene.add.graphics().setDepth(5 * T + 2);
   const wheel = scene.add.graphics().setDepth(5 * T + 1); let spinT = 0, spinning = false;
   const drawBikeDisp = (on: boolean, t: number) => {
@@ -178,6 +183,7 @@ export function buildWing(scene: Phaser.Scene, getPlayer?: () => { x: number; y:
       r2(mt, x0 + 2, y0 + h - 3, w - 4, 1, 0x000000, 0.3); r2(mt, x0 + w - 3, y0 + 2, 1, h - 4, 0x000000, 0.22);
       r2(mt, x0 + w / 2 - 9, y0 + h / 2 - 1, 18, 2, 0x39d9ff, 0.35); r2(mt, x0 + w / 2 - 1, y0 + h / 2 - 5, 2, 10, 0x39d9ff, 0.35); // printed cross
     }
+    bakeStatic(scene, mt);
   }
   { // wall mirror: brushed metal frame, bolts, bevel, longer reflection streaks, tiny reflected display glow, floor shelf
     const mg = scene.add.graphics().setDepth(3 * T + 1.5), mx = 32.15 * T, my = 3 * T - 28;
@@ -186,11 +192,13 @@ export function buildWing(scene: Phaser.Scene, getPlayer?: () => { x: number; y:
     for (const [sx0, w0] of [[10, 3], [22, 2], [37, 5]]) { mg.lineStyle(w0 > 2 ? 2 : 1, 0xffffff, 0.3); mg.lineBetween(mx + sx0 + 8, my + 21, mx + sx0 + 18, my + 4); }
     r2(mg, mx + 42, my + 8, 6, 4, 0x39d9ff, 0.3); r2(mg, mx + 43, my + 9, 4, 1, 0x8ceaff, 0.5);  // reflected cyan display
     r2(mg, mx + 6, my + 24, 42, 2, 0x5b6b8c); r2(mg, mx + 6, my + 24, 42, 1, 0xaebbd3);           // little metal shelf under the mirror
+    bakeStatic(scene, mg);
   }
   { // resistance bands rail: screws, engraved ticks and colour-coded weight tags (green 5 KG, yellow 10 KG)
     const rg = scene.add.graphics().setDepth(3 * T + 1.5);
     for (let k = 0; k < 5; k++) { r2(rg, 30.05 * T + 5 + k * 13, 3 * T - 17, 3, 3, 0x4a5876); r2(rg, 30.05 * T + 5 + k * 13, 3 * T - 17, 1, 1, 0xe3ecff); }
     for (const [ax, col] of [[30.55, 0x66d17a], [31.45, 0xffd84a]] as const) { r2(rg, ax * T - 7, 3 * T - 26, 14, 7, 0x1c2c4a); r2(rg, ax * T - 7, 3 * T - 26, 14, 2, col); }
+    bakeStatic(scene, rg);
     label(scene, '5 KG', 30.55 * T, 3 * T - 21, '#e3ecff', 5).setDepth(3 * T + 2); label(scene, '10 KG', 31.45 * T, 3 * T - 21, '#e3ecff', 5).setDepth(3 * T + 2);
   }
   { // wall display: bezel buttons, status LED and a small HR label
@@ -198,6 +206,7 @@ export function buildWing(scene: Phaser.Scene, getPlayer?: () => { x: number; y:
     r2(wd, sx, sy, 30, 1, 0x8d99b3); r2(wd, sx, sy + 19, 30, 1, 0x1c2c4a);
     for (let k = 0; k < 3; k++) { r2(wd, sx + 4 + k * 6, sy + 21, 4, 2, 0x5b6b8c); r2(wd, sx + 4 + k * 6, sy + 21, 4, 1, 0xaebbd3); }
     r2(wd, sx + 24, sy + 21, 3, 2, 0x4dffb0);
+    bakeStatic(scene, wd);
     label(scene, 'HR', sx + 25, sy + 4, '#8ceaff', 5).setDepth(3 * T + 2);
   }
   { // cycle: shaded seat, telescopic post collar + orange adjust knob, rubber handle grips, cables, base vents, flywheel shroud, RPM plate
@@ -210,6 +219,7 @@ export function buildWing(scene: Phaser.Scene, getPlayer?: () => { x: number; y:
     bd.fillStyle(0x17243d, 1); bd.fillCircle(33.6 * T + 6, 4 * T + 14, 14); bd.lineStyle(1, 0x5b6b8c, 1); bd.strokeCircle(33.6 * T + 6, 4 * T + 14, 14);
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; r2(bd, 33.6 * T + 6 + Math.cos(a) * 12 - 1, 4 * T + 14 + Math.sin(a) * 12 - 1, 2, 2, 0x8d99b3); } // shroud bolts
     r2(bd, 34.6 * T - 8, 4 * T - 26, 14, 4, 0x1c2c4a); r2(bd, 34.6 * T - 8, 4 * T - 26, 14, 1, 0x5b6b8c);
+    bakeStatic(scene, bd);
     label(scene, 'RPM', 34.6 * T - 1, 4 * T - 24, '#8ceaff', 5).setDepth(5 * T + 3);
   }
   const rowerDetail = scene.add.graphics();
@@ -291,6 +301,7 @@ export function buildWing(scene: Phaser.Scene, getPlayer?: () => { x: number; y:
   r2(shower, 36 * T + 2, 16 * T - 14, 3 * T - 4, 2 * T + 12, 0xdfe9f5, 0.55); for (let i = 0; i < 6; i++) r2(shower, 36 * T + 8 + i * 14, 16 * T - 12, 2, 2 * T + 8, 0xffffff, 0.35);
   const pipes = scene.add.graphics().setDepth(13 * T);
   pipes.lineStyle(3, 0x6b7fa6, 1); pipes.lineBetween(36 * T + 16, 12 * T + 30, 36 * T + 16, 12 * T + 18); pipes.lineBetween(36 * T + 16, 12 * T + 18, 38.8 * T, 12 * T + 18);
+  bakeStatic(scene, bath); bakeStatic(scene, shower); bakeStatic(scene, pipes);
   label(scene, 'BATHROOM', 37.5 * T, 15.3 * T, '#bfe8ff', 7).setData('room', 'bath');
   label(scene, '→ WATER RECOVERY', 37.4 * T, 12.45 * T, '#8ceaff', 7).setDepth(13 * T + 1);
 

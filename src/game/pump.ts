@@ -2,6 +2,7 @@
 // BROKEN = amber blinking light, hanging cable, cracked screen; REPAIRED = steady cyan light, clean screen, flow bar.
 // A progress ring above the pump fills while the explorer kneels and works. Original pixel art, metal and plastic only.
 import type Phaser from 'phaser';
+import { bakeStatic } from './bake';
 
 const T = 32;
 export const PUMP = { wallX: 4, y: 5, zone: 'pump', label: 'Water Pump' } as const;
@@ -31,32 +32,36 @@ export function buildPump(scene: Phaser.Scene): PumpArt {
   base.lineStyle(1, 0x39d9ff, 0.55); base.strokeRect(px + 0.5, py + 0.5, 27, 43);
   for (const [bx, by] of [[3, 3], [23, 3], [3, 38], [23, 38]]) r(base, bx, by, 2, 2, 0xc9d6ee);
   r(base, 10, 30, 8, 14, 0x5b6b8c); r(base, 9, 36, 10, 3, 0x8d99b3);            // intake pipe + clamp
+  bakeStatic(scene, base);
   scene.add.text(px + 14, py + 8, 'PUMP', { fontFamily: 'Rajdhani, sans-serif', fontSize: '6px', fontStyle: '700', color: '#8ceaff' }).setOrigin(0.5).setDepth(depth + 1).setResolution(2);
   // BROKEN: dead cracked screen, amber light, cable hanging out of the case
-  const bad = scene.add.graphics().setDepth(depth + 1);
-  const rb = (x: number, y: number, w: number, h: number, c: number, a = 1) => { bad.fillStyle(c, a); bad.fillRect(px + x, py + y, w, h); };
+  const badG = scene.add.graphics().setDepth(depth + 1);
+  const rb = (x: number, y: number, w: number, h: number, c: number, a = 1) => { badG.fillStyle(c, a); badG.fillRect(px + x, py + y, w, h); };
   rb(4, 13, 20, 12, 0x0a0f1c); rb(5, 14, 18, 1, 0x39475f);
-  bad.lineStyle(1, 0xffb340, 0.9); bad.beginPath(); bad.moveTo(px + 9, py + 13); bad.lineTo(px + 13, py + 18); bad.lineTo(px + 11, py + 21); bad.lineTo(px + 17, py + 25); bad.strokePath();
-  bad.beginPath(); bad.moveTo(px + 13, py + 18); bad.lineTo(px + 20, py + 16); bad.strokePath();
+  badG.lineStyle(1, 0xffb340, 0.9); badG.beginPath(); badG.moveTo(px + 9, py + 13); badG.lineTo(px + 13, py + 18); badG.lineTo(px + 11, py + 21); badG.lineTo(px + 17, py + 25); badG.strokePath();
+  badG.beginPath(); badG.moveTo(px + 13, py + 18); badG.lineTo(px + 20, py + 16); badG.strokePath();
   rb(12, 27, 5, 1, 0xffb340, 0.8);
-  bad.lineStyle(2, 0x4a5876, 1); bad.beginPath(); bad.moveTo(px + 22, py + 36); bad.lineTo(px + 25, py + 42); bad.lineTo(px + 23, py + 48); bad.strokePath(); // hanging cable
+  badG.lineStyle(2, 0x4a5876, 1); badG.beginPath(); badG.moveTo(px + 22, py + 36); badG.lineTo(px + 25, py + 42); badG.lineTo(px + 23, py + 48); badG.strokePath(); // hanging cable
   rb(21, 48, 4, 3, 0xffb340);
+  const bad = bakeStatic(scene, badG); // finished still picture; only setVisible is used on it
   const badLight = scene.add.circle(px + 22, py + 6, 2.5, 0xffb340, 1).setDepth(depth + 2);
   scene.tweens.add({ targets: badLight, alpha: 0.15, duration: 520, yoyo: true, repeat: -1 });
   // REPAIRED: clean cyan screen with a flow bar, steady cyan light, cable tucked in
-  const ok = scene.add.graphics().setDepth(depth + 1);
-  const ro = (x: number, y: number, w: number, h: number, c: number, a = 1) => { ok.fillStyle(c, a); ok.fillRect(px + x, py + y, w, h); };
+  const okG = scene.add.graphics().setDepth(depth + 1);
+  const ro = (x: number, y: number, w: number, h: number, c: number, a = 1) => { okG.fillStyle(c, a); okG.fillRect(px + x, py + y, w, h); };
   ro(4, 13, 20, 12, 0x0a1f33); ro(5, 14, 18, 1, 0x8ceaff, 0.7); ro(6, 18, 16, 3, 0x143a56); ro(6, 18, 11, 3, 0x39d9ff); ro(6, 22, 6, 1, 0x4dffb0);
   ro(22, 36, 3, 6, 0x5b6b8c);
+  const ok = bakeStatic(scene, okG);
   const okLight = scene.add.circle(px + 22, py + 6, 2.5, 0x39d9ff, 1).setDepth(depth + 2);
   const ring = scene.add.graphics().setDepth(depth + 3);
   // pipes run up and down the wall from the pump; dashes flow along them in automatic mode, dull and still in manual mode
   const pipe = scene.add.graphics().setDepth(9 * T + 2), pipeX = px + 11;
   const pipeSpans: [number, number][] = [[3 * T + 6, py], [py + 44, 8 * T + 10]];
   // hose coiled on the floor beside the pump (manual mode)
-  const hose = scene.add.graphics().setDepth(7 * T + 24), hx = 5 * T + 16, hy = 7 * T + 14;
-  for (const [rx, ry, c] of [[13, 7, 0x2f8f4a], [9, 5, 0x3fb55e], [5, 3, 0x2f8f4a]] as const) { hose.lineStyle(3, c, 1); hose.strokeEllipse(hx, hy, rx * 2, ry * 2); }
-  hose.fillStyle(0xffb340, 1); hose.fillRect(hx + 10, hy + 2, 5, 4);
+  const hoseG = scene.add.graphics().setDepth(7 * T + 24), hx = 5 * T + 16, hy = 7 * T + 14;
+  for (const [rx, ry, c] of [[13, 7, 0x2f8f4a], [9, 5, 0x3fb55e], [5, 3, 0x2f8f4a]] as const) { hoseG.lineStyle(3, c, 1); hoseG.strokeEllipse(hx, hy, rx * 2, ry * 2); }
+  hoseG.fillStyle(0xffb340, 1); hoseG.fillRect(hx + 10, hy + 2, 5, 4);
+  const hose = bakeStatic(scene, hoseG);
   let broken: boolean | null = null, mode: 'automatic' | 'manual' = 'automatic', flow = 0, pipeDrawn = '';
   const drawPipes = () => {
     const key = `${mode}|${broken}|${mode === 'automatic' && !broken ? Math.floor(flow / 4) : 0}`; if (key === pipeDrawn) return; pipeDrawn = key;

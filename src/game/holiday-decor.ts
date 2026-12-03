@@ -7,6 +7,7 @@ import { T } from './layout';
 import { LIGHT_COLORS, PRESENTS, TIERS, TREE_BOX, TREE_TILE, XMAS_GREEN, baublePoints, lightPoints } from './holiday-decor-data';
 import { ensureHolidaySheets, setXmasSkin } from './sprites';
 import { holidayOn, onHolidayChange } from '../ui/holiday';
+import { bakeStatic } from './bake';
 
 export function buildHolidayDecor(scene, world) {
   const reduceMo = () => typeof document !== 'undefined' && (document.documentElement.dataset.reduce === '1' || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches));
@@ -17,8 +18,8 @@ export function buildHolidayDecor(scene, world) {
 
   function build() {
     built = true;
-    const tree = scene.add.graphics().setDepth(base - 2); layers.push(tree);
-    const gift = scene.add.graphics().setDepth(base + 3); layers.push(gift);
+    const tree = scene.add.graphics().setDepth(base - 2);
+    const gift = scene.add.graphics().setDepth(base + 3);
     lights = scene.add.graphics().setDepth(base - 1); layers.push(lights);
     // soft warm glow on the floor and the branches (the same glow texture the lamps use)
     if (scene.textures.exists('glow')) { const glow = scene.add.image(bx + 16, by + 28, 'glow').setTint(0xffd9a0).setAlpha(0.22).setScale(0.8).setBlendMode(1).setDepth(base - 3); layers.push(glow); }
@@ -42,6 +43,7 @@ export function buildHolidayDecor(scene, world) {
     rect(tree, 15, 0, 2, 7, 0xffd84a); rect(tree, 12, 2, 8, 2, 0xffd84a); rect(tree, 14, 1, 4, 4, 0xfff0a0); rect(tree, 15, 2, 2, 2, 0xffffff);
     // baubles
     for (const [x, y, c] of baublePoints()) { rect(tree, x, y, 2, 2, c); rect(tree, x, y, 1, 1, 0xffffff, 0.75); }
+    layers.push(bakeStatic(scene, tree)); // tree is finished (the bulbs are the separate live `lights` layer)
     // presents on the floor: coloured boxes with a ribbon cross and a bow
     for (const p of PRESENTS) {
       rect(gift, p.x, p.y, p.w, p.h, p.box); rect(gift, p.x, p.y, p.w, 2, 0xffffff, 0.28); rect(gift, p.x + p.w - 2, p.y, 2, p.h, 0x000000, 0.2); rect(gift, p.x, p.y + p.h - 1, p.w, 1, 0x000000, 0.25);
@@ -49,6 +51,7 @@ export function buildHolidayDecor(scene, world) {
       rect(gift, cx, p.y, 2, p.h, p.ribbon); rect(gift, p.x, p.y + Math.floor(p.h / 2) - 1, p.w, 2, p.ribbon);
       rect(gift, cx - 1, p.y - 2, 2, 2, p.ribbon); rect(gift, cx + 1, p.y - 2, 2, 2, p.ribbon); // bow
     }
+    layers.push(bakeStatic(scene, gift));
     bulbs = lightPoints();
     lastPhase = -1;
   }

@@ -4,6 +4,7 @@
 // BROKEN = the bowl droops and stops, one rib is snapped, the arm hangs bent, a cable sparks, amber light blinks (the Step 14 art states).
 import type Phaser from 'phaser';
 import { dishSpin } from '../core/dish';
+import { bakeStatic } from './bake';
 
 const T = 32;
 const CX = 41 * T, CY = 8 * T - 34;   // pivot of the bowl, on top of the mast
@@ -40,6 +41,7 @@ export function buildDish(scene: Phaser.Scene): DishArt {
   st.lineStyle(1, 0xc9d5ea, 1); st.beginPath(); st.moveTo(X + 52, Y + 16); st.lineTo(X + 52, Y - 26); st.strokePath();
   st.fillStyle(0x24365a, 1); st.fillRect(X + 50, Y - 14, 5, 2);
 
+  bakeStatic(scene, st);
   const d = scene.add.graphics().setDepth(DEPTH + 1);
   return {
     update(broken, now, reduced = false) {

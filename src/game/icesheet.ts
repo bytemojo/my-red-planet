@@ -1,6 +1,7 @@
 // Step 21b: the candidate ice sheet (outside, west pocket) and the water-maker intake (life support, under the WATER MAKER label).
 // Original pixel art, metal/plastic/ice only. The sheet shows only during the ice run; the intake lamp blinks amber while the maker is OFF.
 import type Phaser from 'phaser';
+import { bakeStatic } from './bake';
 const T = 32;
 export const ICE_SHEET = { zone: 'ice', label: 'Candidate Ice Sheet', x0: 2, y0: 22, x1: 3, y1: 24 } as const;
 export const ICE_ZONE = { x0: 2, y0: 22, x1: 3, y1: 24, label: ICE_SHEET.label, inside: false } as const;
@@ -27,6 +28,7 @@ export function buildIceSheet(scene: Phaser.Scene): IceArt {
   hop.fillStyle(0x1d2740, 1); hop.fillRect(px, py, 24, 28); hop.lineStyle(1, 0x5f7fb0, 1); hop.strokeRect(px + 0.5, py + 0.5, 23, 27);
   hop.fillStyle(0xbfe8ff, 0.35); hop.fillTriangle(px + 3, py + 4, px + 21, py + 4, px + 12, py + 18); hop.lineStyle(1, 0x8ceaff, 1); hop.strokeTriangle(px + 3, py + 4, px + 21, py + 4, px + 12, py + 18);
   hop.fillStyle(0x8d99b3, 1); hop.fillRect(px + 10, py + 18, 4, 6);
+  bakeStatic(scene, hop);
   scene.add.text(px + 12, py + 30, 'INTAKE', { fontFamily: 'Rajdhani, sans-serif', fontSize: '5px', fontStyle: '700', color: '#8ceaff' }).setOrigin(0.5, 0).setDepth(depth + 1).setResolution(2);
   const lamp = scene.add.graphics().setDepth(depth + 1);
   return {

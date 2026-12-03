@@ -7,6 +7,7 @@ import { CREW_LOOKS, frameName, skinKey } from './sprites';
 import type { CrewId, GameState } from '../core/types';
 import { W, H } from './layout';
 import { CREW_WORK, PACE_LANE, SPOT, WANDER, centerOfTile, needsNewActivity, pickWorkTile, routeTo, type Blocked, type SpotName } from './crewwalk';
+import { bakeStatic } from './bake';
 
 const T = 32;
 export const BAY = { x0: 5 * T, y0: 13 * T, x1: 14 * T, y1: 18 * T };
@@ -63,7 +64,9 @@ function drawRoom(scene: Phaser.Scene, i: number, id: CrewId) {
     const d = scene.add.graphics().setDepth(417);
     r2(d, qx + QW - 2, 402, 4, 174, 0xc9d4e8); r2(d, qx + QW - 2, 402, 4, 2, 0xffffff); r2(d, qx + QW + 2, 404, 2, 172, 0x000000, 0.25);
     r2(d, qx + QW - 2, 404, 1, 172, 0x39d9ff, 0.35);
+    bakeStatic(scene, d);
   }
+  bakeStatic(scene, floor); bakeStatic(scene, bed); bakeStatic(scene, desk); bakeStatic(scene, chair); bakeStatic(scene, it); // finished furniture: one texture each
   // lamp on the desk (shade colour changes when it is on), plus its glow
   const shade = scene.add.graphics().setDepth(469);
   const glow = scene.add.image(qx + 62, 440, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc970).setScale(1.25).setDepth(9510).setAlpha(0);

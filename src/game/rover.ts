@@ -3,6 +3,7 @@
 // a dusty solar panel and a blinking amber fault light. The middle wheel on the near side is cracked and sits low (that is the fault).
 // Static parts are drawn once; only the camera head and the fault light redraw (about 10 times a second). Metal and glass only.
 import type Phaser from 'phaser';
+import { bakeStatic } from './bake';
 
 const T = 32;
 export const ROVER = { x: 33 * T, y: 21 * T, w: 3 * T, h: 2 * T, depth: 23 * T } as const;
@@ -67,6 +68,7 @@ export function buildRover(scene: Phaser.Scene): RoverArt {
   C(78, 24, 4, 0x24365a); C(78, 24, 2, 0xc9d5ea);
   L(78, 24, 88, 29, 4, 0x6f7f9c); L(88, 29, 91, 41, 3, 0x8d99b3); C(88, 29, 3, 0x24365a);
   C(91, 43, 4, 0x24365a); C(91, 43, 2.5, 0xb5c4dc); R(90, 46, 2, 6, 0xc9d5ea); R(90, 51, 2, 1, 0x050403);
+  bakeStatic(scene, st);
   // dynamic layer: camera head and the fault light
   const dy = scene.add.graphics().setDepth(D + 1);
   const glow = scene.add.graphics().setDepth(D + 2).setBlendMode(1 as unknown as Phaser.BlendModes); // ADD

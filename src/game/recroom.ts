@@ -2,6 +2,7 @@
 // Layout: partition wall x23; entrance from the corridor gap at (24,12); interior x24-28, y13-17. Pod in the NE corner, plastic table on the south side.
 // Art-only module (Phaser), data exports are pure so layout.ts / tests can import them.
 import type Phaser from 'phaser';
+import { bakeStatic } from './bake';
 
 const T = 32;
 export const REC = { wallX: 23, wallY0: 12, wallY1: 17, x0: 24, x1: 28, y0: 13, y1: 17 } as const;
@@ -69,6 +70,7 @@ export function buildRecRoom(scene: Phaser.Scene): PodArt {
   // soft cyan floor wash + pulsing glow
   const wash = scene.add.graphics().setDepth(3.1); wash.fillStyle(0x39d9ff, 0.07); wash.fillRect(x0, y0, w, h);
   wash.lineStyle(1, 0x39d9ff, 0.25); wash.strokeRect(x0 + 4.5, y0 + 4.5, w - 9, h - 9);
+  bakeStatic(scene, wash);
   const glow = scene.add.graphics().setDepth(3.2); glow.fillStyle(0x8ceaff, 0.1); glow.fillEllipse(x0 + w / 2, y0 + h / 2, w * 0.9, h * 0.7);
   scene.tweens.add({ targets: glow, alpha: 0.35, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   scene.add.text(28 * T, 12 * T + 12, 'REC ROOM', { fontFamily: 'Rajdhani, sans-serif', fontSize: '10px', fontStyle: '700', color: '#8ceaff' }).setOrigin(0.5).setDepth(13 * T).setResolution(2).setData('room', 'rec');
@@ -91,6 +93,7 @@ export function buildRecRoom(scene: Phaser.Scene): PodArt {
   wiki.fillStyle(0x39d9ff, 0.25); wiki.fillRect(wx + 6, wy + 8, T - 12, 2 * T - 16);
   wiki.fillStyle(0x8ceaff, 1); wiki.fillCircle(wx + 16, wy + 20, 6); wiki.fillStyle(0x0a1a33, 1); wiki.fillCircle(wx + 18, wy + 18, 2); wiki.fillCircle(wx + 14, wy + 23, 2);
   wiki.fillStyle(0x8ceaff, 0.9); for (let i = 0; i < 4; i++) wiki.fillRect(wx + 8, wy + 32 + i * 5, i % 2 ? 12 : 16, 2);
+  bakeStatic(scene, wiki);
   const wglow = scene.add.graphics().setDepth(wd + 1); wglow.fillStyle(0xffffff, 0.12); wglow.fillRect(wx + 6, wy + 8, T - 12, 6);
   scene.tweens.add({ targets: wglow, alpha: 0.2, y: 34, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   scene.add.text(wx + 16, wy - 4, 'NASA WIKI', { fontFamily: 'Rajdhani, sans-serif', fontSize: '6px', fontStyle: '700', color: '#8ceaff' }).setOrigin(0.5).setDepth(wd + 2).setResolution(2);
@@ -109,6 +112,7 @@ export function buildRecRoom(scene: Phaser.Scene): PodArt {
     g.fillStyle(0xffffff, 0.35); g.fillRect(cx - 5, cy - 6, 2, 2);                                        // highlight
     g.fillStyle(0x8ceaff, 0.7); for (let i = 0; i < 4; i++) g.fillRect(ex + 28, ey + 7 + i * 3, i % 2 ? 10 : 14, 1); // data lines
     g.fillStyle(0xe3ecff, 1); for (const [bx, by] of [[1, 1], [ew - 3, 1], [1, eh - 3], [ew - 3, eh - 3]]) g.fillRect(ex + bx, ey + by, 2, 2); // bolts
+    bakeStatic(scene, g);
     const scan = scene.add.graphics().setDepth(d + 1); scan.fillStyle(0x8ceaff, 0.35); scan.fillRect(ex + 4, ey + 4, ew - 8, 1);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) scene.tweens.add({ targets: scan, y: eh - 10, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     scene.add.text(ex + ew / 2, ey + eh + 6, 'EARTH', { fontFamily: 'Rajdhani, sans-serif', fontSize: '6px', fontStyle: '700', color: '#8ceaff' }).setOrigin(0.5).setDepth(d + 2).setResolution(2);
@@ -123,6 +127,7 @@ export function buildRecRoom(scene: Phaser.Scene): PodArt {
     pot.fillStyle(0xc9d4e8, 1); pot.fillRect(bx + 7, by + 14, 18, 4); pot.fillStyle(0xffffff, 0.7); pot.fillRect(bx + 7, by + 14, 18, 1);
     pot.fillStyle(0x4b2e22, 1); pot.fillRect(bx + 9, by + 13, 14, 2);                                      // soil
     pot.fillStyle(0xe3ecff, 1); pot.fillRect(bx + 12, by + 21, 1, 1); pot.fillRect(bx + 19, by + 21, 1, 1); // bolts
+    bakeStatic(scene, pot);
     const leaves = scene.add.graphics(); const L = (x: number, y: number, w: number, h: number, c: number) => { leaves.fillStyle(c, 1); leaves.fillRect(x, y, w, h); };
     L(-1, -17, 2, 17, 0x2f7a2c);                                                                          // stem
     for (const [x, y, w] of [[-10, -9, 9], [1, -12, 9], [-9, -16, 8], [1, -19, 8]] as const) { L(x, y, w, 3, 0x3a8a35); L(x + 1, y, w - 3, 1, 0x7be88a); L(x + (x < 0 ? 0 : w - 2), y + 2, 2, 2, 0x2f7a2c); }
@@ -141,6 +146,7 @@ export function buildRecRoom(scene: Phaser.Scene): PodArt {
   body.fillStyle(0xeaf7ff, 1); body.fillRoundedRect(px + 12, py + 24, 16, ph - 44, 4);       // pillow block
   body.fillStyle(0x8d99b3, 1); for (const [bx, by] of [[6, 10], [pw - 8, 10], [6, ph - 6], [pw - 8, ph - 6]]) body.fillRect(px + bx, py + by, 2, 2);
   const panel = scene.add.graphics().setDepth(depth + 2); panel.fillStyle(0x0a1a33, 1); panel.fillRect(px + pw - 22, py + 8, 18, 6);
+  bakeStatic(scene, body); bakeStatic(scene, panel);
   const light = scene.add.graphics().setDepth(depth + 3);
   const lid = scene.add.graphics().setDepth(depth + 2);
   scene.add.text(px + pw / 2, py - 2, 'SLEEP POD', { fontFamily: 'Rajdhani, sans-serif', fontSize: '7px', fontStyle: '700', color: '#8ceaff' }).setOrigin(0.5).setDepth(depth + 4).setResolution(2);

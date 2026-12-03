@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 
 const T = 32;
 import { STORAGE, STORAGE_BINS, binZoneId } from './layout';
+import { bakeStatic } from './bake';
 export { STORAGE, STORAGE_WALL_Y, STORAGE_BLOCKS, STORAGE_BINS, BIN_TILE_X, binZoneId, binZone, binMarker } from './layout';
 
 const r2 = (g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, c: number, a = 1) => { g.fillStyle(c, a); g.fillRect(Math.round(x), Math.round(y), w, h); };
@@ -33,7 +34,7 @@ export function buildStorage(scene: Phaser.Scene): void {
   [[0.8, 0x4dffb0], [0.5, 0x39d9ff], [0.3, 0xffb340]].forEach(([f, c], i) => { r2(wl, sx + 6, wy + 10 + i * 5, 14, 2, 0x16304f); r2(wl, sx + 6, wy + 10 + i * 5, Math.round(14 * (f as number)), 2, c as number); });
   r2(wl, sx + 26, wy + 9, 22, 1, 0x39d9ff, 0.7); r2(wl, sx + 26, wy + 13, 16, 1, 0x39d9ff, 0.5); r2(wl, sx + 26, wy + 17, 20, 1, 0x39d9ff, 0.35);
   const led = scene.add.graphics().setDepth(wd + 1); r2(led, sx + sw - 6, wy + 22, 3, 2, 0x4dffb0);
-  scene.tweens.add({ targets: led, alpha: 0.25, duration: 900, yoyo: true, repeat: -1 });
+  scene.tweens.add({ targets: bakeStatic(scene, led), alpha: 0.25, duration: 900, yoyo: true, repeat: -1 });
   // NO FLAME sign (tile 23): crossed circle, same language as the kitchen
   const cx = 23 * T + 16, cy = wy + 12;
   wl.fillStyle(0xf3f6fa, 1); wl.fillCircle(cx, cy, 8);
@@ -44,6 +45,7 @@ export function buildStorage(scene: Phaser.Scene): void {
   r2(wl, ex - 4, wy + 6, 4, 18, 0x8d99b3); r2(wl, ex + 8, wy + 6, 4, 18, 0x8d99b3);
   r2(wl, ex, wy + 8, 8, 18, 0xe03a3a); r2(wl, ex + 1, wy + 8, 2, 18, 0xff8a8a, 0.7); r2(wl, ex + 1, wy + 5, 6, 3, 0x2a3550); r2(wl, ex + 6, wy + 4, 4, 2, 0x2a3550);
   r2(wl, ex + 2, wy + 12, 4, 4, 0xf3f6fa); r2(wl, ex - 2, wy + 27, 12, 3, 0x4dffb0);
+  bakeStatic(scene, wl);
   // shelving units (blocked row y19): grey metal frame, two shelves of clear bins with snap lids and coloured tags
   const sh = scene.add.graphics().setDepth(STORAGE.y0 * T + T);
   STORAGE_BINS.forEach((b, i) => {
@@ -59,6 +61,7 @@ export function buildStorage(scene: Phaser.Scene): void {
     }
     r2(sh, bx + 10, by + 10, 12, 3, b.tag); // coloured tag plate
   });
+  bakeStatic(scene, sh); bakeStatic(scene, fl);
   const lab = (txt: string, x: number, y: number, color: string, size: number) =>
     scene.add.text(x, y, txt, { fontFamily: 'Rajdhani, sans-serif', fontSize: size + 'px', fontStyle: '700', color, stroke: '#000', strokeThickness: 2, align: 'center', lineSpacing: -2 }).setOrigin(0.5).setAlpha(0.95).setResolution(2).setDepth(STORAGE.y0 * T + T + 1);
   STORAGE_BINS.forEach((b, i) => lab(b.name, (23 + i) * T + 16, STORAGE.y0 * T + 12, '#ffffff', 6));
@@ -70,7 +73,7 @@ export function buildStorage(scene: Phaser.Scene): void {
     const g = scene.add.graphics().setDepth(STORAGE.y0 * T + T + 2).setVisible(false), bx = (23 + i) * T, by = STORAGE.y0 * T;
     r2(g, bx + 5, by - 1, T - 10, 8, 0x39d9ff, 0.55); r2(g, bx + 8, by + 1, T - 16, 4, 0xeaf6ff, 0.8); // light from inside the bin
     g.fillStyle(0xeaf6ff, 1); g.fillTriangle(bx + 4, by - 1, bx + T - 4, by - 1, bx + T - 6, by - 9); g.fillTriangle(bx + 4, by - 1, bx + T - 6, by - 9, bx + 6, by - 9); // lid swung up
-    r2(g, bx + 6, by - 9, T - 12, 2, 0x8d99b3); return g;
+    r2(g, bx + 6, by - 9, T - 12, 2, 0x8d99b3); return bakeStatic(scene, g);
   });
   storageArt = { setOpen: (i, open) => { lids[i]?.setVisible(open); } };
 }

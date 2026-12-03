@@ -4,6 +4,7 @@
 // 'north' racks: the explorer stands on the floor tile south of the wall tile (wallX = tile x, y = wall row). Art is original pixel graphics: metal and plastic, no wood or cloth.
 import type Phaser from 'phaser';
 import type { PropId } from '../core/inventory';
+import { bakeStatic } from './bake';
 
 const T = 32;
 export interface PropRack { zone: string; item: PropId; label: string; sign: string; wallX: number; y: number; wall?: 'west' | 'north' | 'stand' }
@@ -31,15 +32,16 @@ export interface RackArt {
 }
 
 export function buildPropRacks(scene: Phaser.Scene): RackArt {
-  const shown: Record<string, Phaser.GameObjects.Image> = {}, glow: Record<string, Phaser.GameObjects.Graphics> = {};
+  const shown: Record<string, Phaser.GameObjects.Image> = {}, glow: Record<string, Phaser.GameObjects.Graphics | Phaser.GameObjects.Image> = {};
   for (const r of PROP_RACKS) {
     if (r.wall === 'stand') { // a free-standing metal stand on the floor: base plate, post, shelf, label
       const sd = (r.y + 1) * T + 1, sx = r.wallX * T, sy = r.y * T, g = scene.add.graphics().setDepth(sd);
       g.fillStyle(0x1b2d4c, 1); g.fillRect(sx + 5, sy + 17, 22, 13); g.lineStyle(1, 0x39d9ff, 0.85); g.strokeRect(sx + 5.5, sy + 17.5, 21, 12);
       g.fillStyle(0x9fb4d6, 1); g.fillRect(sx + 3, sy + 15, 26, 3); g.fillStyle(0x5b6b8c, 1); g.fillRect(sx + 4, sy + 29, 24, 2);
+      bakeStatic(scene, g);
       scene.add.text(sx + 16, sy + 24, r.sign, { fontFamily: 'Rajdhani, sans-serif', fontSize: '6px', fontStyle: '700', color: '#8ceaff' }).setOrigin(0.5).setDepth(sd + 1).setResolution(2);
-      const gl = scene.add.graphics().setDepth(sd + 2).setVisible(false); gl.lineStyle(2, 0xffb340, 1); gl.strokeRoundedRect(sx + 1, sy + 1, 30, 31, 4); glow[r.item] = gl;
-      scene.tweens.add({ targets: gl, alpha: 0.25, duration: 600, yoyo: true, repeat: -1 });
+      const gl = scene.add.graphics().setDepth(sd + 2).setVisible(false); gl.lineStyle(2, 0xffb340, 1); gl.strokeRoundedRect(sx + 1, sy + 1, 30, 31, 4); const glImg = bakeStatic(scene, gl); glow[r.item] = glImg; // the pulsing outline is a still picture with an alpha tween
+      scene.tweens.add({ targets: glImg, alpha: 0.25, duration: 600, yoyo: true, repeat: -1 });
       shown[r.item] = scene.add.image(sx + 16, sy + 8, 'props', r.item).setDepth(sd + 1);
       continue;
     }
@@ -48,9 +50,10 @@ export function buildPropRacks(scene: Phaser.Scene): RackArt {
     if (r.item === 'sprinkler') { g.fillStyle(0x9fb4d6, 1); g.fillRect(px + 3, py + 5, 22, 2); g.fillRect(px + 3, py + 24, 22, 2); g.fillStyle(0xffb340, 1); g.fillRect(px + 5, py + 7, 2, 4); g.fillRect(px + 21, py + 7, 2, 4); }
     if (r.item === 'seed_packet') { g.fillStyle(0x5b6b8c, 1); g.fillRect(px + 3, py + 16, 22, 11); g.fillStyle(0x39d9ff, 1); g.fillRect(px + 11, py + 20, 6, 2); g.fillStyle(0x2f8f4a, 1); g.fillRect(px + 4, py + 17, 3, 2); }
     if (r.item === 'spare_part') { g.fillStyle(0xe8eef8, 0.22); g.fillRect(px + 3, py + 13, 22, 14); g.lineStyle(1, 0xe8eef8, 0.8); g.strokeRect(px + 3.5, py + 13.5, 21, 13); g.fillStyle(0xe8eef8, 0.9); g.fillRect(px + 3, py + 12, 22, 2); }
+    bakeStatic(scene, g);
     scene.add.text(px + 14, py + 4, r.sign, { fontFamily: 'Rajdhani, sans-serif', fontSize: '6px', fontStyle: '700', color: '#8ceaff' }).setOrigin(0.5).setDepth(depth + 1).setResolution(2);
-    const gl = scene.add.graphics().setDepth(depth + 2).setVisible(false); gl.lineStyle(2, 0xffb340, 1); gl.strokeRoundedRect(px - 2, py - 2, 32, 34, 4); glow[r.item] = gl;
-    scene.tweens.add({ targets: gl, alpha: 0.25, duration: 600, yoyo: true, repeat: -1 });
+    const gl = scene.add.graphics().setDepth(depth + 2).setVisible(false); gl.lineStyle(2, 0xffb340, 1); gl.strokeRoundedRect(px - 2, py - 2, 32, 34, 4); const glImg = bakeStatic(scene, gl); glow[r.item] = glImg;
+    scene.tweens.add({ targets: glImg, alpha: 0.25, duration: 600, yoyo: true, repeat: -1 });
     shown[r.item] = scene.add.image(px + 14, py + 16, 'props', r.item).setDepth(depth + 1);
   }
   return { setHeld: item => { for (const k of Object.keys(shown)) shown[k].setVisible(k !== item); }, setHighlight: item => { for (const k of Object.keys(glow)) glow[k].setVisible(k === item); } };

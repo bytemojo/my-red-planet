@@ -4,6 +4,7 @@
 // The water-maker intake hopper is drawn by icesheet.ts on top of the recess left at its lower-left corner.
 import type Phaser from 'phaser';
 import { tankFill } from '../core/lifesupport';
+import { bakeStatic } from './bake';
 
 const T = 32;
 const TOP = 3 * T - 26;            // top of both machines (matches the old 26 px body height)
@@ -65,6 +66,7 @@ export function buildLifeSupport(scene: Phaser.Scene): LifeSupportArt {
     bolts(st, [[X + 3, Y + 4], [X + 90, Y + 4], [X + 3, Y + 58], [X + 90, Y + 58], [X + 3, Y + 66], [X + 90, Y + 66]]);
     st.fillStyle(0x17243d, 1); st.fillRect(X + 4, Y + 88, 10, 2); st.fillRect(X + 82, Y + 88, 10, 2); // feet
   }
+  bakeStatic(scene, st);
 
   // WATER MAKER: clear tank with level marks, filter column, pump with fan, pipes, intake recess, vented base
   {

@@ -4,6 +4,7 @@
 // Layers: STATIC body (drawn once), DYNAMIC (wheels, panel shimmer, dust puffs), GLOW (additive: headlights + panel sheen).
 // States: parked idle = the roof panel shimmers; driving = wheels turn and dust puffs trail behind. Reduced motion = still wheels, no puffs, steady panel.
 import type Phaser from 'phaser';
+import { bakeStatic } from './bake';
 
 const T = 32;
 /** Where the truck is parked at the start: the middle of the truck bay pad (tiles x32-37, y30-33). */
@@ -34,7 +35,6 @@ export interface TruckArt {
 
 export function buildTruck(scene: Phaser.Scene): TruckArt {
   const st = scene.add.graphics(), dy = scene.add.graphics(), glow = scene.add.graphics().setBlendMode(1 as unknown as Phaser.BlendModes); // ADD
-  const layers = [st, dy, glow];
   const R = (x: number, y: number, w: number, h: number, c: number, a = 1) => { st.fillStyle(c, a); st.fillRect(x, y, w, h); };
   // ground shadow
   st.fillStyle(0x000000, 0.3); st.fillEllipse(0, -1, 108, 12);
@@ -71,6 +71,10 @@ export function buildTruck(scene: Phaser.Scene): TruckArt {
   R(-50, -24, 3, 4, 0x24365a); R(-49, -23, 2, 2, 0xff5a4a);
   // wheel arches (dark half discs the tyres sit in)
   for (const wx of WHEEL_X) { st.fillStyle(0x24100a, 1); st.fillCircle(wx, WHEEL_Y, WHEEL_R + 3); }
+  // the finished body becomes one Image. bakeStatic puts it at its top-left corner in local coords, so move its origin onto the truck's (0,0) pivot: then setPosition/setScale(facing) work exactly like they did on the Graphics object
+  const body = bakeStatic(scene, st);
+  if ('setOrigin' in body && body !== (st as unknown)) { const im = body as Phaser.GameObjects.Image; im.setOrigin(-im.x / im.width, -im.y / im.height); im.setPosition(0, 0); }
+  const layers = [body, dy, glow];
 
   let angle = 0, lastMs = -1, lastKey = '', px = TRUCK_PARK.x, py = TRUCK_PARK.y, facing: 1 | -1 = 1;
   const place = () => { layers.forEach((g, i) => { g.setPosition(px, py); g.setScale(facing, 1); g.setDepth(py + i); }); };
