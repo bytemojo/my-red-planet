@@ -1,5 +1,12 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-03): Production deployment
+**Status: `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build).**
+- Deployed commit `61c366e` to Vercel production.
+- Deployment `dpl_8rzhZYB8xrS93KeaNDKFjT2bJoCe` is READY.
+- Production alias: `https://myredplanet.vercel.app`
+- Live verification: page, service worker, and share-preview image return HTTP 200.
+
 ## Latest session (2026-12-03): Holiday tree and festive outfits
 **Status: applied from the supplied update; `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Browser-checked locally at 1280x800.**
 - Added the Christmas tree and five presents in the Rec Room without changing collision or expanding the base. The drawing is built lazily and hidden when Holiday Mode is off.
