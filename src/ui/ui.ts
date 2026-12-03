@@ -12,7 +12,10 @@ import { fillName } from '../story/name';
 import { buildPopQuestion } from '../core/quiz';
 const withName = (t: string) => fillName(t, settings.name);
 
-export const $ = (s: string, r: ParentNode = document) => r.querySelector(s) as HTMLElement;
+export const $ = (s: string, r?: ParentNode | null) => {
+  const root = r ?? (typeof document === 'undefined' ? null : document);
+  return root?.querySelector(s) as HTMLElement;
+};
 export const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 

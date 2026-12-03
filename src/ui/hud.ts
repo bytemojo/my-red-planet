@@ -123,8 +123,6 @@ export function refreshHud(s: GameState) {
   { const fs = document.getElementById('food-sols-t'), fb = document.querySelector('#food-sols .bar i') as HTMLElement | null; // Step 24l: Sols of food left, never portions
     if (fs) { const t = foodSolsText(s); if (fs.textContent !== t) fs.textContent = t; if (fb) fb.style.width = clamp(rationSolsLeft(s) / RATION_SOLS_START * 100, 0, 100) + '%'; } }
   $('#hud-toggle').classList.toggle('alert', alert);
-  const hr = (s.hour % 12) / 12 * 360 - 90, hx = 16 + 7 * Math.cos(hr * Math.PI / 180), hy = 16 + 7 * Math.sin(hr * Math.PI / 180);
-  const hh = document.getElementById('hh'); if (hh) { hh.setAttribute('x2', String(hx)); hh.setAttribute('y2', String(hy)); }
   $('#clock').textContent = fmtClock(s.hour); $('#sol').textContent = String(s.sol);
   $('#outside').hidden = !s.outside;
   const wm = waterMeLabel(s), wmEl = document.getElementById('water-me'); // Step 15b: manual mode only

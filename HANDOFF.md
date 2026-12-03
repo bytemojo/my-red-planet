@@ -1,5 +1,13 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-03): mobile Episode HUD and deploy
+**Status: `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Local touch browser pass succeeds.**
+- Added a compact, collapsible Episode HUD for phone layouts, highlighting the highest-risk meter and restoring the controls after a few seconds.
+- Kept the HUD behavior and desktop/tablet camera work together without changing the desktop view.
+- Added DOM-safe module initialization so UI imports remain testable outside a browser.
+- Browser smoke: 1024x768 touch viewport reports coarse pointer and a `0.75` camera zoom.
+- Untested: phone visual layout on physical hardware and real-time collapse timing in a long playthrough.
+
 ## Latest session (2026-12-03): Production deployment
 **Status: `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build).**
 - Pushed commit `beae7eb` and deployed it to Vercel production.

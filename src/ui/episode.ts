@@ -14,6 +14,46 @@ import { teamMorale } from '../core/crewlife';
 import { WIKI } from '../story/wiki';
 import type { EpisodeState, GameState, TreeNode } from '../core/types';
 
+let epHudWasVisible = false;
+let epHudCollapseTimer = 0;
+let epHudAutoCollapseStarted = false;
+const epHudMeters = ['epm-energy', 'epm-health', 'epm-hunger', 'epm-morale', 'epm-tank', 'ep-alert'];
+function setEpHudCollapsed(collapsed: boolean): void {
+  const bar = $('#ep-bar'), toggle = $('#ep-bar-toggle');
+  if (!bar || !toggle) return;
+  bar.dataset.collapsed = String(collapsed);
+  toggle.setAttribute('aria-expanded', String(!collapsed));
+  toggle.setAttribute('aria-label', collapsed ? 'Show all status meters' : 'Collapse status meters');
+  toggle.firstElementChild!.textContent = collapsed ? '⌄' : '⌃';
+}
+function updateCriticalEpMeter(): void {
+  const meters = epHudMeters.map(id => $('#' + id)).filter(el => !el.hidden);
+  for (const meter of meters) meter.classList.remove('epm-critical');
+  const critical = meters.reduce<HTMLElement | null>((worst, meter) => {
+    if (!worst) return meter;
+    const risk = (el: HTMLElement) => {
+      const value = Number(el.getAttribute('aria-valuenow') ?? 100);
+      return el.classList.contains('solar-meter') ? value : 100 - value;
+    };
+    return risk(meter) > risk(worst) ? meter : worst;
+  }, null);
+  critical?.classList.add('epm-critical');
+}
+function scheduleEpHudCollapse(): void {
+  const bar = $('#ep-bar');
+  if (!window.matchMedia('(max-width: 779px)').matches) {
+    clearTimeout(epHudCollapseTimer);
+    if (bar.dataset.collapsed === 'true') setEpHudCollapsed(false);
+    return;
+  }
+  if (epHudAutoCollapseStarted || bar.dataset.collapsed === 'true' || UI.stack.includes('opening')) return;
+  epHudAutoCollapseStarted = true;
+  epHudCollapseTimer = window.setTimeout(() => {
+    setEpHudCollapsed(true);
+    epHudCollapseTimer = 0;
+  }, 3000);
+}
+
 // {name} in any line becomes the player's name (Settings > Callsign).
 export const withName = (t: string) => fillName(t, settings.name);
 export function resetBonusProgress(): void {
@@ -66,7 +106,12 @@ export function ringUpdate(s: GameState) {
 export function refreshEpHud(s: GameState) {
   const bar = $('#ep-bar'); if (!bar) return;
   bar.hidden = !s.ep;
-  if (!s.ep) return;
+  if (!s.ep) { epHudWasVisible = false; epHudAutoCollapseStarted = false; clearTimeout(epHudCollapseTimer); epHudCollapseTimer = 0; setEpHudCollapsed(false); return; }
+  if (!epHudWasVisible) {
+    epHudWasVisible = true;
+    setEpHudCollapsed(false);
+  }
+  scheduleEpHudCollapse();
   const set = (id: string, v: number) => {
     const el = $('#' + id);
     el.classList.remove('warn', 'low', 'crit');
@@ -91,6 +136,26 @@ export function refreshEpHud(s: GameState) {
   (solar.querySelector('.bar i') as HTMLElement).style.width = `${strength}%`;
   solar.setAttribute('aria-valuenow', String(strength));
   solar.setAttribute('aria-valuetext', runInside ? `${ALERT_LABEL[a]}, run inside` : ALERT_LABEL[a]);
+  updateCriticalEpMeter();
+}
+
+const epBarToggle = $('#ep-bar-toggle');
+if (epBarToggle) {
+  epBarToggle.onclick = () => {
+    clearTimeout(epHudCollapseTimer);
+    epHudCollapseTimer = 0;
+    epHudAutoCollapseStarted = true;
+    setEpHudCollapsed($('#ep-bar')?.dataset.collapsed !== 'true');
+  };
+}
+const epBar = $('#ep-bar');
+if (epBar) {
+  epBar.addEventListener('click', event => {
+    if (epBar.dataset.collapsed === 'true' && (event.target as Element).closest('.epm-critical')) {
+      epHudAutoCollapseStarted = true;
+      setEpHudCollapsed(false);
+    }
+  });
 }
 
 // ---------- comms during the storm: static and one clue per Sol ----------
