@@ -13,10 +13,10 @@ describe('offline: service worker precaches the microscope pictures (Step 30b)',
   });
   it('pre-caches the Holiday lofi track and bumps the cache', () => {
     expect(sw).toContain("'./audio/holiday-lofi-pop.mp3'");
-    expect(sw).toContain("const CACHE = 'mrp-v11'");
+    expect(sw).toContain("const CACHE = 'mrp-v12'");
   });
   it('pre-caches the desktop menu panorama', () => {
     expect(sw).toContain("'./menu-cover-desktop.png'");
-    expect(sw).toContain("const CACHE = 'mrp-v11'");
+    expect(sw).toContain("const CACHE = 'mrp-v12'");
   });
 });

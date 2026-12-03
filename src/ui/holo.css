@@ -990,9 +990,11 @@ html[data-reduce="1"] .holiday-toggle{animation:none}
 html[data-astronaut-quiz-open="1"] .holiday-toggle{display:none}
 /* make room beside the existing round button: in the game the meters button moves left, on the menu the solar card may not run underneath */
 html[data-holiday="1"] .sun-card{max-width:calc(100vw - 136px)}
-.pause-panel .holo-btn.holiday{display:flex;align-items:center;justify-content:center;gap:8px;border-color:#bfeaff;color:#e8f8ff}
+.pause-panel .holo-btn.holiday{display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(100deg,rgba(16,87,52,.94),rgba(126,29,39,.94));border-color:#e6c46a;color:#fff4d2;box-shadow:0 4px 14px rgba(0,0,0,.4),0 0 12px rgba(230,196,106,.2),inset 0 0 16px rgba(255,230,150,.1);text-shadow:0 0 7px rgba(255,220,140,.25)}
 .pause-panel .holo-btn.holiday svg{width:20px;height:20px;flex:none}
-.pause-panel .holo-btn.holiday[aria-pressed="true"]{background:linear-gradient(100deg,rgba(60,130,190,.55),rgba(30,80,140,.55));border-color:#fff;box-shadow:0 0 14px rgba(190,235,255,.45)}
+.pause-panel .holo-btn.holiday::before,.pause-panel .holo-btn.holiday::after{border-color:#e6c46a}
+.pause-panel .holo-btn.holiday[aria-pressed="true"]{background:linear-gradient(100deg,rgba(24,118,69,.96),rgba(164,38,47,.96));border-color:#ffe7a0;box-shadow:0 0 14px rgba(230,196,106,.45),inset 0 0 16px rgba(255,230,150,.16)}
+.pause-panel .holo-btn.holiday:hover:not(:active){background:linear-gradient(100deg,rgba(24,118,69,.96),rgba(164,38,47,.96));box-shadow:0 0 22px rgba(230,196,106,.42),inset 0 0 18px rgba(255,230,150,.16)}
 .ep-bar-toggle{display:none}
 #app:has(#game:not([hidden]))>#holiday-toggle{display:none!important}
 @media(max-width:779px){

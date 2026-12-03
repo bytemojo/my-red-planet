@@ -1,7 +1,7 @@
 // Holiday Mode visual check. Needs: npm i --no-save playwright-core, and the dev server running: npm run dev -- --port 5179
 // Run: node scripts/holiday-checks.mjs docs/playtest/holiday     (URL env var overrides the address)
 // The dev build shows Holiday Mode outside December when the address has ?holiday, so this works any month. It checks the buttons, the menu snow,
-// the home-menu toggle, Mars snow, footprints, and that the setting stays on during gameplay. Look at the screenshots too.
+// the home-menu and pause-menu toggles, Mars snow, footprints, and that either switch updates gameplay. Look at the screenshots too.
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 const out = process.argv[2] || 'docs/playtest/holiday', URL = process.env.URL || 'http://localhost:5179/?holiday';
@@ -39,11 +39,21 @@ for (const [name, w, h] of [['desktop', 1280, 800], ['mobile', 390, 844]]) {
   await page.waitForTimeout(400); await page.screenshot({ path: `${out}/${name}-mars-snow.png` });
   ok(await page.evaluate(() => window.__game.scene.getScene('World').children.list.length > 0 && document.documentElement.dataset.holidayOn === '1'), `${name}: game running with Holiday Mode on`);
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);
-  ok(!(await page.isVisible('#holiday-toggle')) && !(await page.$('[data-pause="holiday"]')), `${name}: no snow toggle in gameplay or the pause menu`);
+  ok(!(await page.isVisible('#holiday-toggle')), `${name}: home-menu snow button stays hidden during gameplay`);
+  const resume = await page.locator('[data-pause="resume"]').boundingBox();
+  const holiday = await page.locator('[data-pause="holiday"]').boundingBox();
+  const sound = await page.locator('[data-pause="sound"]').boundingBox();
+  ok(holiday && resume && holiday.y > resume.y && sound && holiday.width === sound.width && holiday.height === sound.height, `${name}: festive pause button is below Resume and matches the other button dimensions`);
+  ok(!(await page.locator('[data-pause="save"]').count()), `${name}: redundant standalone Save Game button is removed`);
   await page.screenshot({ path: `${out}/${name}-pause.png` });
+  await page.click('[data-pause="holiday"]'); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => document.documentElement.dataset.holidayOn === '0') && await page.locator('[data-pause="holiday"]').getAttribute('aria-pressed') === 'false', `${name}: pause button switches Holiday Mode off`);
+  await page.screenshot({ path: `${out}/${name}-pause-holiday-off.png` });
+  await page.click('[data-pause="holiday"]'); await page.waitForTimeout(500);
+  ok(await page.evaluate(() => document.documentElement.dataset.holidayOn === '1') && await page.locator('[data-pause="holiday"]').getAttribute('aria-pressed') === 'true', `${name}: pause button switches Holiday Mode on`);
   await page.click('[data-pause="resume"]'); await page.waitForTimeout(900);
   await page.screenshot({ path: `${out}/${name}-mars-red-again.png` });
-  ok(await page.evaluate(() => document.documentElement.dataset.holidayOn === '1'), `${name}: holiday mode stays on (it is switched on the home menu only)`);
+  ok(await page.evaluate(() => document.documentElement.dataset.holidayOn === '1'), `${name}: Holiday Mode stays on after resuming`);
   await page.close();
 }
 // outside December (no ?holiday): nothing is offered

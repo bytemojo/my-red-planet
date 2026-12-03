@@ -92,13 +92,20 @@ function openHowTo() {
 function openPause() {
   if (UI.blocking()) return;
   scene?.autosave(); // Step 24a: opening the pause menu saves the exact live spot
-  const el = overlay('pause', `<div class="holo-panel pause-panel">${head('clock', 'Paused')}<div class="panel-body"><p class="why">Take a breather. Mars will wait for you.</p>${scene ? `<div class="pause-mastery" aria-label="${masteryLine(scene.sess.state)}, ${masteryDetail(scene.sess.state)}"><span class="pause-mastery-icon" aria-hidden="true">${ICON.bulb}</span><span class="pause-mastery-copy"><b>${masteryLine(scene.sess.state)}</b><small>${masteryDetail(scene.sess.state)}</small></span></div>` : ''}<div class="optlist"><button class="holo-btn primary" data-pause="resume">RESUME MISSION</button><button class="holo-btn" data-pause="sound">${soundIcon(!settings.sound)}<span>${settings.sound ? 'SOUND: ON' : 'SOUND: OFF'}</span></button><button class="holo-btn" data-pause="howto">HOW TO PLAY</button><button class="holo-btn" data-pause="save">SAVE GAME</button><button class="holo-btn" data-pause="journal">MY JOURNAL</button><button class="holo-btn" data-pause="map">MARS MAP</button><button class="holo-btn amber" data-pause="menu">SAVE & RETURN TO MENU</button></div></div></div>`);
+  const holidayButton = holidayAvailable() ? `<button class="holo-btn holiday" data-pause="holiday" aria-pressed="${holidayOn()}" aria-label="${holidayOn() ? 'Turn Happy Holiday Mode off' : 'Turn Happy Holiday Mode on'}">${SNOWFLAKE_SVG}<span>HOLIDAY MODE: ${holidayOn() ? 'ON' : 'OFF'}</span></button>` : '';
+  const el = overlay('pause', `<div class="holo-panel pause-panel">${head('clock', 'Paused')}<div class="panel-body"><p class="why">Take a breather. Mars will wait for you.</p>${scene ? `<div class="pause-mastery" aria-label="${masteryLine(scene.sess.state)}, ${masteryDetail(scene.sess.state)}"><span class="pause-mastery-icon" aria-hidden="true">${ICON.bulb}</span><span class="pause-mastery-copy"><b>${masteryLine(scene.sess.state)}</b><small>${masteryDetail(scene.sess.state)}</small></span></div>` : ''}<div class="optlist"><button class="holo-btn primary" data-pause="resume">RESUME MISSION</button>${holidayButton}<button class="holo-btn" data-pause="sound">${soundIcon(!settings.sound)}<span>${settings.sound ? 'SOUND: ON' : 'SOUND: OFF'}</span></button><button class="holo-btn" data-pause="howto">HOW TO PLAY</button><button class="holo-btn" data-pause="journal">MY JOURNAL</button><button class="holo-btn" data-pause="map">MARS MAP</button><button class="holo-btn amber" data-pause="menu">SAVE & RETURN TO MENU</button></div></div></div>`);
   el.querySelectorAll('[data-pause]').forEach(button => ((button as HTMLElement).onclick = () => {
     const action = (button as HTMLElement).dataset.pause;
     if (action === 'resume') { sfx.click(); UI.close('pause'); }
     if (action === 'sound') { music.toggle(); if (settings.sound) sfx.ok(); openPause(); refreshTopButton(); }
     if (action === 'howto') { sfx.click(); UI.close('pause'); openHowTo(); }
-    if (action === 'save' && scene) { sfx.ok(); scene.autosave(); toast('Game saved.', { kind: 'good' }); }
+    if (action === 'holiday') {
+      const on = toggleHoliday(), control = button as HTMLButtonElement;
+      if (on) sfx.ok(); else sfx.click();
+      control.setAttribute('aria-pressed', String(on));
+      control.setAttribute('aria-label', on ? 'Turn Happy Holiday Mode off' : 'Turn Happy Holiday Mode on');
+      control.innerHTML = `${SNOWFLAKE_SVG}<span>HOLIDAY MODE: ${on ? 'ON' : 'OFF'}</span>`;
+    }
     if ((action === 'journal' || action === 'map') && scene) { sfx.click(); UI.close('pause'); const sc = scene; openJournal(() => sc.sess.state, () => saveToStorage(sc.sess), action === 'map' ? 'map' : 'photos'); }
     if (action === 'menu' && scene) { sfx.click(); scene.autosave(); UI.close('pause'); toMenu(); }
   }));
