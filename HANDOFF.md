@@ -7,7 +7,8 @@
 - Updated `HOLIDAY_NEXT_STEPS.md`: 2a is partly complete (tree and presents done; snowmen and wreaths remain); 3a is done, including the EVA helmet.
 - Browser check at `localhost:5179/?holiday`: Holiday Mode on showed the tree, presents, and festive player/crew; switching it off removed the tree and restored normal outfits. The check used a fresh temporary game and moved the player via the dev bridge; local preview storage was cleared afterward.
 - Build output includes a Vite warning that `src/ui/quiz.ts` is both dynamically and statically imported.
-- **Not pushed or deployed.** Untested: phone layout, tree at night, EVA suit-up animation, sleep pod appearance, and loading an old save with Holiday Mode on.
+- Pushed as `a603fb9` to `master`. Deployed to Vercel production as `dpl_AEmuGYAtQnWLnGpDcB8MFwPaRhcr` (READY); `https://myredplanet.vercel.app` serves the new app bundle with HTTP 200.
+- Untested: phone layout, tree at night, EVA suit-up animation, sleep pod appearance, and loading an old save with Holiday Mode on.
 - **Next:** continue 2b (base lights/decorations), then outdoor snowmen and 3b polish.
 
 ## Latest session (2026-12-02): Holiday music
