@@ -21,9 +21,9 @@ Owner request (Lenny, 2026-12-01): a **December-only** Christmas add-on for MY R
 |---|---|---|
 | 1 | Switch, top-bar button, pause button, menu snow with corner piles, Mars snow, ice ground, footprints | DONE (this zip) |
 | 1b | Visual pass and fixes of chunk 1 | TODO |
-| 2a | Tree + presents, snowmen, wreath (placement without expanding the base) | TODO |
+| 2a | Tree + presents, snowmen, wreath (placement without expanding the base) | PARTLY: tree + presents DONE; snowmen and wreaths TODO |
 | 2b | Christmas lights and decorations on the base | TODO |
-| 3a | Matching Christmas clothes for the player and crew (indoors) | TODO |
+| 3a | Matching Christmas clothes for the player and crew (indoors) | DONE (also on the EVA helmet) |
 | 3b | Festive EVA suit, final polish and tests | TODO |
 
 ---

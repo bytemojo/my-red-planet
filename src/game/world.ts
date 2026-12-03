@@ -18,6 +18,7 @@ import { T, W, H, KITCHEN, CRATERS, buildLayout } from './layout';
 import { DUST_PUFFS, craterOps, dustPuff, groundTileOps, rockShadowOps, type Op } from './ground';
 import { cropStateFor } from './pixelart';
 import { buildHolidayWorld } from './holiday-world';
+import { buildHolidayDecor } from './holiday-decor';
 export { T, W, H };
 export const world: any = { ready: false };
 export function buildWorld(scene: any, ctx: any) {
@@ -241,5 +242,7 @@ const { clamp } = ctx; const S = ctx.S;
  world.dyn=dyn;world.dust();world.ready=true;world.puff=0;
  // Holiday Mode (December only, off by default): snow, icy ground and footprints are drawn on top and hidden again when it is switched off. See game/holiday-world.ts.
  buildHolidayWorld(scene,world,ctx,{inside,kind,terrain,rocks});
+ // Holiday Mode decorations (Rec Room tree + presents) and the Christmas outfits for the player and crew; same switch, same lazy build. See game/holiday-decor.ts.
+ buildHolidayDecor(scene,world);
 world.sync();world.ready=true;
 }

@@ -16,7 +16,7 @@
 import Phaser from 'phaser';
 import { ACTION_DEFS, applyActionBeat, canStartAction, type ActionId } from '../core/actions';
 import { ACTION_TILT, actFrameName, carryFrameName, harvestFrameName, type ActionPoseName } from './pixelart';
-import { FRAME_HANDS, PLAYER_ACT, PROP_GRIPS, PX, frameName } from './sprites';
+import { FRAME_HANDS, PLAYER_ACT, PROP_GRIPS, PX, frameName, skinKey } from './sprites';
 import { prefersReducedMotion } from './effects';
 import { world } from './world';
 import { toast } from '../ui/ui';
@@ -76,7 +76,8 @@ export function drawPlayer(scene: WorldScene, t: number, suited: boolean, walkPo
   } else if (scene.held.item) {
     tex = PLAYER_ACT; handKey = carryFrameName(scene.facing, walkPose); frame = prefix + handKey; flipX = scene.facing === 'side' && scene.flip;
   } else { frame = prefix + frameName(scene.facing, walkPose); flipX = scene.facing === 'side' && scene.flip; }
-  if (p.texture.key !== tex) p.setTexture(tex, frame); else p.setFrame(frame);
+  const key = skinKey(tex); // Holiday Mode: the festive copy of the same sheet
+  if (p.texture.key !== key) p.setTexture(key, frame); else p.setFrame(frame);
   p.setFlipX(flipX);
   drawHeld(scene, handKey, flipX);
 }

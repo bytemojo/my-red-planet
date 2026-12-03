@@ -36,7 +36,7 @@ import { gameReward, gameRefusal } from '../core/games';
 import { H, T, W, buildWorld, world } from './world';
 import { pathToClosestReachable } from './pathfinding';
 import { isNearSolarPanelTile, isSolarPanelTile } from './solar-panel-layout';
-import { PLAYER_ACT, buildPlayerSheet, frameName, lookToSpec } from './sprites';
+import { PLAYER_ACT, buildPlayerSheet, frameName, lookToSpec, skinKey } from './sprites';
 import { actFrameName } from './pixelart';
 import { currentLook } from '../ui/creator';
 import { envForSol } from '../core/env';
@@ -106,7 +106,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   loadSession(sess: Session) {
-    buildPlayerSheet(this, lookToSpec(currentLook())); world.player.setTexture('player', 'in_down_stand'); // the character creator's look
+    buildPlayerSheet(this, lookToSpec(currentLook())); world.player.setTexture(skinKey('player'), 'in_down_stand'); // the character creator's look
     this.sess = sess; const s = sess.state; this.gen++; this.busy = false; // a new session cancels any story loop still awaiting on the old one (Step 23b)
     this.lastStage = s.stage; this.finalShown = s.ep ? s.ep.phase === 'done' && !(s.flags.ice_delivered && !s.seenBeats.includes('captain_line')) : s.campaignComplete; // Step 21c: a save made between the delivery and the captain line still plays it before the mission screen
     UI.stack.slice().forEach(id => { if (id !== 'opening') UI.close(id); }); $('#toasts').innerHTML = ''; // keep the backstory card if it is already up
@@ -877,7 +877,7 @@ export class WorldScene extends Phaser.Scene {
       if (inPod) {
         const st = podStand(), c = this.podClimb, e = c * c * (3 - 2 * c), sy = st.y - 26, arc = Math.sin(Math.PI * c) * 12;
         p.setPosition(st.x, st.y); this.moveTarget = null; this.movePath = []; p.setVisible(false); world.shadow.setVisible(false);
-        sl.setVisible(true).setTexture(PLAYER_ACT, 'in_' + actFrameName('sleep', Math.floor(t / 1300) % 2 === 0 ? 2 : 3)).setOrigin(0.5, 0.5)
+        sl.setVisible(true).setTexture(skinKey(PLAYER_ACT), 'in_' + actFrameName('sleep', Math.floor(t / 1300) % 2 === 0 ? 2 : 3)).setOrigin(0.5, 0.5)
           .setPosition(st.x + (podBay.x - st.x) * e, sy + (podBay.y - sy) * e - arc).setAngle(-90 * e).setScale(1 - 0.2 * e).setDepth(482); // between the pod body (481) and its lid (483)
         const zk = (t / 60) % 16; zz.setVisible(asleep && !rm).setPosition(podBay.x - 20 + Math.sin(t / 500) * 2, podBay.y - 14 - zk).setAlpha(0.9 * (1 - zk / 16));
       } else { sl.setVisible(false); zz.setVisible(false); p.setVisible(true); world.shadow.setVisible(true); }

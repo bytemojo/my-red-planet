@@ -1,5 +1,15 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-03): Holiday tree and festive outfits
+**Status: applied from the supplied update; `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Browser-checked locally at 1280x800.**
+- Added the Christmas tree and five presents in the Rec Room without changing collision or expanding the base. The drawing is built lazily and hidden when Holiday Mode is off.
+- Added matching holiday outfits for the player and crew, including the Santa hat on the EVA helmet. Normal character textures remain unchanged; Holiday Mode switches between normal and festive textures.
+- Updated `HOLIDAY_NEXT_STEPS.md`: 2a is partly complete (tree and presents done; snowmen and wreaths remain); 3a is done, including the EVA helmet.
+- Browser check at `localhost:5179/?holiday`: Holiday Mode on showed the tree, presents, and festive player/crew; switching it off removed the tree and restored normal outfits. The check used a fresh temporary game and moved the player via the dev bridge; local preview storage was cleared afterward.
+- Build output includes a Vite warning that `src/ui/quiz.ts` is both dynamically and statically imported.
+- **Not pushed or deployed.** Untested: phone layout, tree at night, EVA suit-up animation, sleep pod appearance, and loading an old save with Holiday Mode on.
+- **Next:** continue 2b (base lights/decorations), then outdoor snowmen and 3b polish.
+
 ## Latest session (2026-12-02): Holiday music
 **Status: Holiday lofi music implemented; browser audio checks and `npm run check` pass.**
 - Added `public/audio/holiday-lofi-pop.mp3`, using the supplied ZephiraMusic lofi-pop track.

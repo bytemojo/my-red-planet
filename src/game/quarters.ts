@@ -3,7 +3,7 @@
 // They choose what to do from src/core/crewlife.ts (pure, tested) and this file only animates it.
 import Phaser from 'phaser';
 import { CREW_IDS, BED_ACTIVITIES, isHungry, isNight, lampOn, mood, pickActivity, activitySeconds, type Activity } from '../core/crewlife';
-import { CREW_LOOKS, frameName } from './sprites';
+import { CREW_LOOKS, frameName, skinKey } from './sprites';
 import type { CrewId, GameState } from '../core/types';
 import { W, H } from './layout';
 import { CREW_WORK, PACE_LANE, SPOT, WANDER, centerOfTile, needsNewActivity, pickWorkTile, routeTo, type Blocked, type SpotName } from './crewwalk';
@@ -158,7 +158,9 @@ export function buildQuarters(scene: Phaser.Scene, blocked: Blocked = () => fals
         if (m.mode === 'bed') { frame = (m.act === 'lie' ? (slow ? 'lie1' : 'lie2') : (slow ? 'sleep1' : 'sleep2')); depth = 567; m.sprite.setFlipX(false); }
         else if (m.mode === 'chair') { frame = m.act === 'read' ? (Math.floor(t / 3200) % 4 === 0 ? 'read2' : 'read1') : (Math.floor(t / 280) % 2 ? 'write2' : 'write1'); depth = 471; m.sprite.setFlipX(false); }
         else { const step = m.mode === 'walk' ? (['step1', 'stand', 'step2', 'stand'] as const)[Math.floor(m.anim) % 4] : 'stand'; frame = frameName(m.dir, step); m.sprite.setFlipX(m.dir === 'side' && m.flip); }
-        m.sprite.setFrame(frame).setDepth(depth);
+        const skin = skinKey(`crew_${m.id}`); // Holiday Mode: the festive copy of the crew sheet
+        if (m.sprite.texture.key !== skin) m.sprite.setTexture(skin, frame); else m.sprite.setFrame(frame);
+        m.sprite.setDepth(depth);
         // lamp
         const on = !m.atWork && m.mode === 'chair' && lampOn(s.hour, m.act);
         if (lampState.get(m.id) !== on) { lampState.set(m.id, on); paintLamp(m.lampShade, qx(m), on, CREW_LOOKS[m.id].accent); }

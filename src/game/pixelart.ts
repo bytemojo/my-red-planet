@@ -7,11 +7,11 @@ export const AW = 16, AH = 26;
 export type Dir = 'down' | 'up' | 'side';
 export type Pose = 'stand' | 'step1' | 'step2' | 'write1' | 'write2' | 'read1' | 'read2' | 'lie1' | 'lie2' | 'sleep1' | 'sleep2' | 'tray';
 export type HairStyle = 'short' | 'bob' | 'bun' | 'crop' | 'curly' | 'long';
-export interface CharSpec { skin: number; hair: number; hairStyle: HairStyle; top: number; bottom: number; shoes: number; accent: number; blanket?: number; eva?: boolean; build?: 'slim' | 'broad' }
+export interface CharSpec { skin: number; hair: number; hairStyle: HairStyle; top: number; bottom: number; shoes: number; accent: number; blanket?: number; eva?: boolean; build?: 'slim' | 'broad'; hat?: 'santa' }
 
 // materials
 const E = 0, SKIN = 1, HAIR = 2, TOP = 3, ARM = 4, BOTTOM = 5, LEG2 = 6, SHOES = 7, ACCENT = 8, EYE = 9, BLUSH = 10, MOUTH = 11,
-  HELMET = 12, VISOR = 13, VISOR_HI = 14, METAL = 15, BOOK = 16, PAGE = 17, BLANKET = 18, SHEET = 19, PEN = 20, GLOVE = 21, LIGHT = 22, TRAY = 23, FOOD = 24, HAIR_HI = 25;
+  HELMET = 12, VISOR = 13, VISOR_HI = 14, METAL = 15, BOOK = 16, PAGE = 17, BLANKET = 18, SHEET = 19, PEN = 20, GLOVE = 21, LIGHT = 22, TRAY = 23, FOOD = 24, HAIR_HI = 25, HAT_RED = 26, HAT_WHITE = 27;
 
 export interface Pixels { w: number; h: number; px: Int32Array } // -1 = transparent, else 0xRRGGBB
 
@@ -82,8 +82,15 @@ class Grid {
   rect(x0: number, y0: number, x1: number, y1: number, v: number) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.set(x, y, v); }
 }
 
+// Holiday Mode: a Santa hat sits on top of the hair (or on the helmet). Every pose draws its head through head(), so the hat shows in all of them.
+function santaHat(g: Grid, dir: Dir, oy: number) {
+  const R = (x0: number, y0: number, x1: number, y1: number, m: number) => g.rect(x0, y0 + oy, x1, y1 + oy, m);
+  if (dir === 'side') { R(4, 0, 8, 0, HAT_RED); R(3, 1, 10, 1, HAT_RED); R(4, 2, 11, 2, HAT_RED); R(4, 3, 12, 3, HAT_WHITE); R(1, 1, 2, 2, HAT_WHITE); } // facing right: the tail and pompom flop backwards
+  else { R(7, -1, 8, 0, HAT_WHITE); R(6, 1, 9, 1, HAT_RED); R(5, 2, 10, 2, HAT_RED); R(4, 3, 11, 3, HAT_RED); R(3, 4, 12, 4, HAT_WHITE); } // front and back: pompom on top, fur brim across the forehead
+}
+
 function head(g: Grid, spec: CharSpec, dir: Dir, oy: number, eyes: 'open' | 'closed' | 'down') {
-  if (spec.eva) return helmet(g, dir, oy);
+  if (spec.eva) { helmet(g, dir, oy); if (spec.hat) santaHat(g, dir, oy); return; }
   for (const [ys, [a, b]] of Object.entries(headRows(dir))) g.rect(a, +ys + oy, b, +ys + oy, SKIN);
   if (dir === 'down') {
     if (eyes === 'closed') { g.set(4, 8 + oy, EYE); g.set(5, 8 + oy, EYE); g.set(10, 8 + oy, EYE); g.set(11, 8 + oy, EYE); }
@@ -99,6 +106,7 @@ function head(g: Grid, spec: CharSpec, dir: Dir, oy: number, eyes: 'open' | 'clo
   for (let y = 0; y < 18; y++) for (let x = 0; x < AW; x++) if (hairAt(spec.hairStyle, dir, x, y)) g.set(x, y + oy, HAIR);
   if (dir === 'down' && spec.hairStyle !== 'crop') { g.set(5, 3 + oy, HAIR_HI); g.set(6, 3 + oy, HAIR_HI); }
   if (dir === 'side' && spec.hairStyle !== 'crop') { g.set(8, 3 + oy, HAIR_HI); g.set(9, 3 + oy, HAIR_HI); }
+  if (spec.hat) santaHat(g, dir, oy);
 }
 
 function helmet(g: Grid, dir: Dir, oy: number) {
@@ -184,16 +192,16 @@ function colour(spec: CharSpec, mat: number): number {
   switch (mat) {
     case SKIN: return spec.skin; case HAIR: return spec.hair; case HAIR_HI: return mix(spec.hair, 0xffffff, 0.22);
     case TOP: return top; case ARM: return shade(top, 0.86); case BOTTOM: return bottom; case LEG2: return shade(bottom, 0.78);
-    case SHOES: return spec.eva ? 0x8b95ab : spec.shoes; case ACCENT: return spec.accent; case EYE: return 0x2a1a24;
+    case SHOES: return spec.eva ? 0x8b95ab : spec.shoes; case ACCENT: return spec.eva && spec.hat ? 0xd8353a : spec.accent; case EYE: return 0x2a1a24;
     case BLUSH: return mix(spec.skin, 0xff6f8a, 0.45); case MOUTH: return shade(mix(spec.skin, 0xc0404a, 0.55), 0.85);
     case HELMET: return 0xf4f7fb; case VISOR: return 0x1d3566; case VISOR_HI: return 0x8ff0ff; case METAL: return 0xaab6ca;
     case BOOK: return mix(spec.accent, 0x7a3b2e, 0.4); case PAGE: return 0xfff6e2; case BLANKET: return spec.blanket ?? spec.top;
     case SHEET: return 0xf2f5fa; case PEN: return 0x31405e; case GLOVE: return 0x9aa4b8; case LIGHT: return 0x4dffb0;
-    case TRAY: return 0xc9d3e3; case FOOD: return 0xffcf6b;
+    case TRAY: return 0xc9d3e3; case FOOD: return 0xffcf6b; case HAT_RED: return 0xd8353a; case HAT_WHITE: return 0xffffff;
   }
   return 0xff00ff;
 }
-const SHADED = new Set([HAIR, TOP, BOTTOM, BLANKET, HELMET, METAL, SHOES]);
+const SHADED = new Set([HAIR, TOP, BOTTOM, BLANKET, HELMET, METAL, SHOES, HAT_RED]);
 
 export function render(g: Grid, spec: CharSpec): Pixels {
   const px = new Int32Array(AW * AH).fill(-1);

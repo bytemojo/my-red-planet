@@ -5,6 +5,8 @@
 // @ts-nocheck
 import { FOOD_ART_IDS, foodFrameName, foodPixels, CROP_KINDS, CROP_PALETTE, cropFrameName, cropRows, harvestFrameName, harvestRows, seedFrameName, seedPalette, seedRows, ITEM_PALETTE, type CropKind, AW, AH, ACTION_FRAME_COUNT, actFrameName, actionFrame, bubble, carryFrame, carryFrameName, character, icon, propGrip, propPixels, PROP_ART, type ActionPoseName, type CharSpec, type Dir, type Hand, type Pixels, type Pose, type PropArt } from './pixelart';
 
+import { holidayOutfit } from './holiday-outfit';
+
 type Palette = Record<string, number>;
 
 const paint = (g: any, rows: string[], colors: Palette, scale = 2) => {
@@ -79,6 +81,25 @@ const actFrames = (spec: CharSpec, prefix: string): [string, Pixels][] => {
 export function buildPlayerSheet(scene: any, look: CharSpec = PLAYER_LOOK) {
   sheet(scene, 'player', [...charFrames(look, 'in_'), ...charFrames({ ...look, eva: true }, 'ev_')]);
   sheet(scene, PLAYER_ACT, [...actFrames(look, 'in_'), ...actFrames({ ...look, eva: true }, 'ev_')]);
+  lastLook = look;
+  if (scene.textures.exists(XMAS_PLAYER)) buildXmasPlayer(scene, look); // the festive copy follows the character creator's look
+}
+
+// ----- Holiday Mode, Part 3a: a SECOND set of textures with the Christmas outfits, built lazily the first time the switch goes on. The normal textures are never touched,
+// so with Holiday Mode off everything looks exactly as before. Code that sets a texture by key asks skinKey(key), which adds '_xmas' while the outfits are on.
+const XMAS_PLAYER = 'player_xmas', XMAS_PLAYER_ACT = PLAYER_ACT + '_xmas';
+let xmasOn = false, lastLook: CharSpec = PLAYER_LOOK;
+export const skinKey = (key: string): string => (xmasOn ? key + '_xmas' : key);
+export const setXmasSkin = (on: boolean): void => { xmasOn = on; };
+function buildXmasPlayer(scene: any, look: CharSpec) {
+  const o = holidayOutfit(look), e = holidayOutfit({ ...look, eva: true });
+  sheet(scene, XMAS_PLAYER, [...charFrames(o, 'in_'), ...charFrames(e, 'ev_')]);
+  sheet(scene, XMAS_PLAYER_ACT, [...actFrames(o, 'in_'), ...actFrames(e, 'ev_')]);
+}
+/** Build the festive textures for the player and the whole crew (once; later look changes are handled by buildPlayerSheet). */
+export function ensureHolidaySheets(scene: any) {
+  if (!scene.textures.exists(XMAS_PLAYER)) buildXmasPlayer(scene, lastLook);
+  for (const [id, spec] of Object.entries(CREW_LOOKS)) if (!scene.textures.exists(`crew_${id}_xmas`)) sheet(scene, `crew_${id}_xmas`, charFrames(holidayOutfit(spec)));
 }
 
 // Props the explorer can carry. Frame name = prop id. PROP_GRIPS[id] = the grip point in WORLD pixels.
