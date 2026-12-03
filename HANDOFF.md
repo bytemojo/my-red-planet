@@ -1,5 +1,14 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-03): pause-menu Holiday Mode and production deploy
+**Status: `npm run check` passes (58 test files, 734 passed, 1 skipped, type-check and production build). Vercel production deployment is READY.**
+- Restored the December-only Holiday Mode toggle directly below Resume Mission in the pause menu. It uses the shared switch and updates its ON/OFF label and accessibility state immediately.
+- Styled the button with Christmas red, green, gold, and the snowflake icon without changing standard button dimensions. Removed the redundant standalone Save Game action; autosave on pause and Save & Return to Menu remain.
+- Updated the holiday browser-check script for pause-menu placement, sizing, removal of Save Game, and both toggle directions. Manually verified the button on desktop and phone browsers; it matches the standard button dimensions and changes Holiday Mode on and off.
+- Bumped the offline service-worker cache to `mrp-v12`.
+- Deployed as `dpl_9g2h575wNh8NXQv1SkBA1VzeY5jY`, READY at `https://myredplanet.vercel.app`. Code commit: `d41ece7`.
+- **Untested:** physical-device rendering.
+
 ## Latest session (2026-12-03): performance batches 1 to 4 (applied together on branch perf-batches)
 **Status: `npm run check` passes (58 test files, 734 passed, 1 skipped, type-check and production build). Local browser smoke reached gameplay and rendered the world.**
 - Batches 1 and 2 (`bake.ts`, wing, recroom, quarters, storage, racks, cave, rover, dish, ice sheet, lever, life support, airlock, ground) and the HUD change-only writes were applied from the supplied patches.
