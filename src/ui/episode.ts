@@ -27,17 +27,14 @@ function setEpHudCollapsed(collapsed: boolean): void {
   toggle.firstElementChild!.textContent = collapsed ? '⌄' : '⌃';
 }
 function updateCriticalEpMeter(): void {
+  // Collapsed phone HUD: show only meters that are actually in trouble (below 40, worst first, at most two), or a raised solar alert.
   const meters = epHudMeters.map(id => $('#' + id)).filter(el => !el.hidden);
   for (const meter of meters) meter.classList.remove('epm-critical');
-  const critical = meters.reduce<HTMLElement | null>((worst, meter) => {
-    if (!worst) return meter;
-    const risk = (el: HTMLElement) => {
-      const value = Number(el.getAttribute('aria-valuenow') ?? 100);
-      return el.classList.contains('solar-meter') ? value : 100 - value;
-    };
-    return risk(meter) > risk(worst) ? meter : worst;
-  }, null);
-  critical?.classList.add('epm-critical');
+  const value = (el: HTMLElement) => Number(el.getAttribute('aria-valuenow') ?? 100);
+  const trouble = meters
+    .filter(el => el.classList.contains('solar-meter') ? value(el) >= 55 : value(el) < 40)
+    .sort((a, b) => (a.classList.contains('solar-meter') ? 0 : value(a)) - (b.classList.contains('solar-meter') ? 0 : value(b)));
+  for (const meter of trouble.slice(0, 2)) meter.classList.add('epm-critical');
 }
 function scheduleEpHudCollapse(): void {
   const bar = $('#ep-bar');
@@ -46,12 +43,9 @@ function scheduleEpHudCollapse(): void {
     if (bar.dataset.collapsed === 'true') setEpHudCollapsed(false);
     return;
   }
-  if (epHudAutoCollapseStarted || bar.dataset.collapsed === 'true' || UI.stack.includes('opening')) return;
+  if (epHudAutoCollapseStarted || bar.dataset.collapsed === 'true') return;
   epHudAutoCollapseStarted = true;
-  epHudCollapseTimer = window.setTimeout(() => {
-    setEpHudCollapsed(true);
-    epHudCollapseTimer = 0;
-  }, 3000);
+  setEpHudCollapsed(true); // phones start with the meters tucked under the toggle
 }
 
 // {name} in any line becomes the player's name (Settings > Callsign).

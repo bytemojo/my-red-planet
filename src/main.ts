@@ -69,9 +69,8 @@ const refreshTopButton = () => {
   soundToggle.title = playing ? 'Pause' : settings.sound ? 'Mute sound' : 'Turn sound on';
   soundToggle.innerHTML = playing ? pauseIcon : soundIcon(!settings.sound);
 };
-// ----- Holiday Mode (December only): snow button in the top bar, button in the pause menu. Both just flip the one switch in ui/holiday.ts. -----
+// ----- Holiday Mode (December only): the home-menu snow button flips the shared visual switch. -----
 const holidayToggle = $('#holiday-toggle');
-const holidayLabel = () => holidayOn() ? 'HAPPY HOLIDAY MODE: ON' : 'HAPPY HOLIDAY MODE: OFF';
 const refreshHolidayUi = () => {
   const avail = holidayAvailable(), on = holidayOn();
   document.documentElement.dataset.holiday = avail ? '1' : '0';
@@ -81,7 +80,6 @@ const refreshHolidayUi = () => {
   holidayToggle.setAttribute('aria-label', on ? 'Turn Happy Holiday Mode off' : 'Turn Happy Holiday Mode on');
   holidayToggle.title = on ? 'Happy Holiday Mode: on' : 'Happy Holiday Mode: off';
   if (!holidayToggle.firstChild) holidayToggle.innerHTML = SNOWFLAKE_SVG;
-  document.querySelectorAll('[data-pause="holiday"]').forEach(b => { b.setAttribute('aria-pressed', String(on)); const t = b.querySelector('span'); if (t) t.textContent = holidayLabel(); });
 };
 holidayToggle.onclick = () => { if (toggleHoliday()) sfx.ok(); else sfx.click(); };
 onHolidayChange(refreshHolidayUi);
@@ -94,12 +92,11 @@ function openHowTo() {
 function openPause() {
   if (UI.blocking()) return;
   scene?.autosave(); // Step 24a: opening the pause menu saves the exact live spot
-  const el = overlay('pause', `<div class="holo-panel pause-panel">${head('clock', 'Paused')}<div class="panel-body"><p class="why">Take a breather. Mars will wait for you.</p>${scene ? `<div class="pause-mastery" aria-label="${masteryLine(scene.sess.state)}, ${masteryDetail(scene.sess.state)}"><span class="pause-mastery-icon" aria-hidden="true">${ICON.bulb}</span><span class="pause-mastery-copy"><b>${masteryLine(scene.sess.state)}</b><small>${masteryDetail(scene.sess.state)}</small></span></div>` : ''}<div class="optlist"><button class="holo-btn primary" data-pause="resume">RESUME MISSION</button><button class="holo-btn" data-pause="sound">${soundIcon(!settings.sound)}<span>${settings.sound ? 'SOUND: ON' : 'SOUND: OFF'}</span></button>${holidayAvailable() ? `<button class="holo-btn holiday" data-pause="holiday" aria-pressed="${holidayOn()}">${SNOWFLAKE_SVG}<span>${holidayLabel()}</span></button>` : ''}<button class="holo-btn" data-pause="howto">HOW TO PLAY</button><button class="holo-btn" data-pause="save">SAVE GAME</button><button class="holo-btn" data-pause="journal">MY JOURNAL</button><button class="holo-btn" data-pause="map">MARS MAP</button><button class="holo-btn amber" data-pause="menu">SAVE & RETURN TO MENU</button></div></div></div>`);
+  const el = overlay('pause', `<div class="holo-panel pause-panel">${head('clock', 'Paused')}<div class="panel-body"><p class="why">Take a breather. Mars will wait for you.</p>${scene ? `<div class="pause-mastery" aria-label="${masteryLine(scene.sess.state)}, ${masteryDetail(scene.sess.state)}"><span class="pause-mastery-icon" aria-hidden="true">${ICON.bulb}</span><span class="pause-mastery-copy"><b>${masteryLine(scene.sess.state)}</b><small>${masteryDetail(scene.sess.state)}</small></span></div>` : ''}<div class="optlist"><button class="holo-btn primary" data-pause="resume">RESUME MISSION</button><button class="holo-btn" data-pause="sound">${soundIcon(!settings.sound)}<span>${settings.sound ? 'SOUND: ON' : 'SOUND: OFF'}</span></button><button class="holo-btn" data-pause="howto">HOW TO PLAY</button><button class="holo-btn" data-pause="save">SAVE GAME</button><button class="holo-btn" data-pause="journal">MY JOURNAL</button><button class="holo-btn" data-pause="map">MARS MAP</button><button class="holo-btn amber" data-pause="menu">SAVE & RETURN TO MENU</button></div></div></div>`);
   el.querySelectorAll('[data-pause]').forEach(button => ((button as HTMLElement).onclick = () => {
     const action = (button as HTMLElement).dataset.pause;
     if (action === 'resume') { sfx.click(); UI.close('pause'); }
     if (action === 'sound') { music.toggle(); if (settings.sound) sfx.ok(); openPause(); refreshTopButton(); }
-    if (action === 'holiday') { if (toggleHoliday()) sfx.ok(); else sfx.click(); }
     if (action === 'howto') { sfx.click(); UI.close('pause'); openHowTo(); }
     if (action === 'save' && scene) { sfx.ok(); scene.autosave(); toast('Game saved.', { kind: 'good' }); }
     if ((action === 'journal' || action === 'map') && scene) { sfx.click(); UI.close('pause'); const sc = scene; openJournal(() => sc.sess.state, () => saveToStorage(sc.sess), action === 'map' ? 'map' : 'photos'); }

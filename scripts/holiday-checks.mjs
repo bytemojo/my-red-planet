@@ -1,7 +1,7 @@
 // Holiday Mode visual check. Needs: npm i --no-save playwright-core, and the dev server running: npm run dev -- --port 5179
 // Run: node scripts/holiday-checks.mjs docs/playtest/holiday     (URL env var overrides the address)
 // The dev build shows Holiday Mode outside December when the address has ?holiday, so this works any month. It checks the buttons, the menu snow,
-// the pause button, Mars snow, footprints, and that turning it off puts the red Mars back. Look at the screenshots too.
+// the home-menu toggle, Mars snow, footprints, and that the setting stays on during gameplay. Look at the screenshots too.
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 const out = process.argv[2] || 'docs/playtest/holiday', URL = process.env.URL || 'http://localhost:5179/?holiday';
@@ -32,20 +32,18 @@ for (const [name, w, h] of [['desktop', 1280, 800], ['mobile', 390, 844]]) {
   for (let i = 0; i < 14; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(120); }
   await page.waitForTimeout(800);
   const hud = await page.screenshot({ path: `${out}/${name}-game-topbar.png`, clip: { x: 0, y: 0, width: w, height: 120 } });
-  const go = (x, y) => page.evaluate(([x, y]) => { const sc = window.__game.scene.getScene('World'); const pl = sc.children.list.find(c => c.texture && c.texture.key === 'player'); pl.x = x * 32; pl.y = y * 32; sc.sess.state.hour = 11; sc.cameras.main.startFollow(pl, true, 1, 1); }, [x, y]);
+  const go = (x, y) => page.evaluate(([x, y]) => { const sc = window.__game.scene.getScene('World'); const pl = sc.children.list.find(c => c.texture && c.texture.key.startsWith('player') && c.texture.key !== 'player_act'); if (!pl) throw new Error('Player sprite not found'); pl.x = x * 32; pl.y = y * 32; sc.sess.state.hour = 11; sc.cameras.main.startFollow(pl, true, 1, 1); }, [x, y]);
   await go(16, 21.5); await page.waitForTimeout(1500);
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1600); await page.keyboard.up('ArrowRight');
   await page.keyboard.down('ArrowDown'); await page.waitForTimeout(700); await page.keyboard.up('ArrowDown');
   await page.waitForTimeout(400); await page.screenshot({ path: `${out}/${name}-mars-snow.png` });
   ok(await page.evaluate(() => window.__game.scene.getScene('World').children.list.length > 0 && document.documentElement.dataset.holidayOn === '1'), `${name}: game running with Holiday Mode on`);
   await page.keyboard.press('Escape'); await page.waitForTimeout(500);
-  ok(await page.isVisible('[data-pause="holiday"]'), `${name}: pause menu has the Happy Holiday Mode button`);
+  ok(!(await page.isVisible('#holiday-toggle')) && !(await page.$('[data-pause="holiday"]')), `${name}: no snow toggle in gameplay or the pause menu`);
   await page.screenshot({ path: `${out}/${name}-pause.png` });
-  await page.click('[data-pause="holiday"]'); await page.waitForTimeout(300);
-  ok((await page.textContent('[data-pause="holiday"]')).includes('OFF'), `${name}: pause button turns it off`);
   await page.click('[data-pause="resume"]'); await page.waitForTimeout(900);
   await page.screenshot({ path: `${out}/${name}-mars-red-again.png` });
-  ok(await page.evaluate(() => document.documentElement.dataset.holidayOn === '0'), `${name}: off = normal red Mars, game keeps running`);
+  ok(await page.evaluate(() => document.documentElement.dataset.holidayOn === '1'), `${name}: holiday mode stays on (it is switched on the home menu only)`);
   await page.close();
 }
 // outside December (no ?holiday): nothing is offered

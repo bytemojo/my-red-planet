@@ -1,7 +1,7 @@
-// Camera zoom for the world view (pure, tested). Phones zoom out by about 30%, desktop by 50%
+// Camera zoom for the world view (pure, tested). Phones zoom out by about 55% (30%, then another 35%), desktop by 50%
 // (kept on 0.25 steps so the pixel art stays crisp) so more of the base and outside world is visible.
 // Coarse-pointer tablets zoom out another 40% (x 0.6) for the larger, touch-friendly play field.
-export const DESKTOP_MIN_W = 900, DESKTOP_MIN_H = 600, DESKTOP_ZOOM_FACTOR = 0.5, PHONE_ZOOM_FACTOR = 0.7;
+export const DESKTOP_MIN_W = 900, DESKTOP_MIN_H = 600, DESKTOP_ZOOM_FACTOR = 0.5, PHONE_ZOOM_FACTOR = 0.7 * 0.65, PHONE_MIN_ZOOM = 0.5;
 export const TABLET_MIN_SIDE = 600, TABLET_ZOOM_FACTOR = 0.6;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const q = (z: number) => Math.round(z * 4) / 4;
@@ -16,5 +16,5 @@ export function cameraZoom(w: number, h: number, coarse = false): number {
     return Math.max(0.75, q(current * TABLET_ZOOM_FACTOR));
   }
   if (isDesktopView(w, h)) return Math.max(0.75, q(base * DESKTOP_ZOOM_FACTOR));
-  return Math.max(0.75, q(base * PHONE_ZOOM_FACTOR));
+  return Math.max(PHONE_MIN_ZOOM, q(base * PHONE_ZOOM_FACTOR));
 }

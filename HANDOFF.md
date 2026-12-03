@@ -1,5 +1,14 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-03): mobile UI fixes
+**Status: `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Desktop/mobile browser checks pass.**
+- Applied `mobile-ui-fixes.patch`: increased phone zoom-out, compacted the phone menu and pause panel, and made phone Episode meters start collapsed with only the most critical meters surfaced.
+- Holiday Mode is now controlled from the home-menu snow button only; removed the leftover pause-menu button and handler.
+- Updated the holiday browser check for the menu-only toggle and festive player sprite key.
+- Browser-tested desktop and 390x844 mobile: menu snow toggle, gameplay toggle hidden, pause menu scroll/layout, and June button availability all pass; no browser console errors.
+- Untested: physical-device sizing and phone landscape on hardware.
+- Not deployed.
+
 ## Latest session (2026-12-03): mobile Episode HUD and deploy
 **Status: `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Local touch browser pass succeeds.**
 - Pushed commit `97365fb` and deployed it to Vercel production.
