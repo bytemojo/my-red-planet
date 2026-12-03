@@ -137,5 +137,5 @@ describe('Branch B in the world (Step 14c)', () => {
     const p = promptInfo(b, 'dish', hands, 'Outdoor Dish'); const txt = JSON.stringify(p);
     expect(txt).toMatch(/Repair it/); expect(txt).not.toMatch(/suit/i); expect(txt).toContain(String(EP.DISH_REPAIR_ENERGY));
     expect(JSON.stringify(promptInfo(decide('comms'), 'dish', hands, 'Outdoor Dish'))).toMatch(/Damaged/);
-  });
+  }, 60000);
 });

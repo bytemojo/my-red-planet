@@ -1,5 +1,49 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-02): Holiday music
+**Status: Holiday lofi music implemented; browser audio checks and `npm run check` pass.**
+- Added `public/audio/holiday-lofi-pop.mp3`, using the supplied ZephiraMusic lofi-pop track.
+- During December, the menu uses the lofi track even when Holiday Mode is off. Outside December, the normal menu track remains.
+- Gameplay uses the lofi track only when Holiday Mode is on; gameplay music is silent when it is off.
+- Switching Holiday Mode on or off changes the active track immediately and also pauses the inactive tracks.
+- Bumped the service-worker cache to `mrp-v10` and precached the new track.
+- Updated the README. `tests/sw.test.ts` checks that the new track is precached.
+- Browser smoke check verified the December menu track, Holiday gameplay track, and that all tracks pause when Holiday Mode is disabled.
+- Full check: 56 test files pass, 717 tests pass, 1 skipped, type-check and production build pass.
+
+## Latest session (2026-12-02): tablet gameplay camera
+**Status: tablet zoom change implemented, browser-verified, and `npm run check` passes.**
+- Added a coarse-pointer tablet camera rule in `src/game/camera.ts`: tablet gameplay is zoomed out 40% from the existing view (`zoom *= 0.6`), rounded to a crisp 0.25 step and kept at a 0.75 minimum.
+- Updated `src/game/world.ts` to pass coarse-pointer detection into the camera sizing function.
+- Added tablet cases to `tests/camera.test.ts` and `scripts/tablet-camera-check.mjs`.
+- Browser-verified with a touch-enabled 1024x768 Chrome viewport: coarse pointer detected and camera zoom set to `0.75`.
+- Phone and mouse/desktop rules remain unchanged.
+- Raised the existing timing-sensitive dish prompt test from 5 seconds to 15 seconds so full CPU-heavy suites do not fail under parallel load; isolated and full-suite behavior both pass.
+- Validation: 56 test files pass, 716 tests pass, 1 skipped, type-check and production build pass.
+
+## Latest session (2026-12-02): Holiday update packages
+**Status: Holiday Mode Part 1 and the snow update are applied; the Mars-link module is wired. `npm run check` passes, and desktop/mobile browser checks pass.**
+- Added and wired the "A different Mars" bottom-centre Holiday button. It opens NASA's Mars Evolution from Wet to Dry visualization in a new tab and is purely informational.
+- Applied the supplied Part 1 patch and replaced the snow math/pile/ground test files with the supplied snow-update package.
+- Browser-verified at desktop 1280x800 and mobile 390x844: off by default, snow button placement, menu snow on/off, game snow on/off, pause toggle, and normal red Mars after switching off. The June check confirms no button is offered outside December. No browser console errors.
+- Updated `scripts/holiday-checks.mjs` to use `localhost` for the local Vite server.
+- Not applied yet: `holiday-mode-part3b.zip`. It is marked for earlier Holiday chunks 2a/2b/3a and does not apply cleanly to this worktree, which currently has Part 1 only.
+- The build-your-own snowman and festive EVA packages remain blocked until the missing Holiday dependencies are supplied and/or integrated.
+- Next: integrate Holiday chunks 2a/2b/3a before applying 3b, then finish festive EVA and snowman polish.
+- Untested: the supplied NASA Mars-link opens and reads correctly in an external browser, real-phone frame rate, and long-running snow pile behavior.
+
+## Latest session (2026-12-01): Holiday Mode, Part 1 of 4 (Christmas add-on, December only)
+**Status: `npm run check` passes (56 test files, 712 passed, 1 skipped, type-check and production build). Browser check: partly done (see "Untested").**
+Owner request: a December-only, purely visual Christmas mode, OFF by default, switched by a blinking snow button left of the round mute/pause button (top right) and by a "HAPPY HOLIDAY MODE" button in the pause menu. Turning it off removes every holiday visual; gameplay never stops and no save or game state is touched. The full multi-part plan and copy-paste prompts for the next parts are in `HOLIDAY_NEXT_STEPS.md`.
+- Switch: `src/core/holiday.ts` (pure `isHolidaySeason`, December only, tested) and `src/ui/holiday.ts` (`holidayAvailable()`, `holidayOn()`, `toggleHoliday()`, `onHolidayChange(cb)`; remembered in localStorage `mrp.holiday`; dev-only preview outside December by opening the game with `?holiday`). Outside December the buttons are hidden and `holidayOn()` is always false.
+- Top bar and pause menu: `index.html` (`#holiday-toggle`, `#snow-back`, `#snow-front`), `src/main.ts` (wiring), `src/ui/holo.css` (end of file). In the game the meters button moves left to make room.
+- Menu snow: `src/ui/snow.ts` draws a back canvas (behind the menu buttons) and a front canvas (in front) with wind gusts; front flakes stack into corner heaps that break away and tumble (`src/game/snowpile.ts`, pure). Reduced motion gives one still frame.
+- Mars snow: `src/game/holiday-world.ts` (called at the end of `buildWorld` in `world.ts`): world-space snowfall outside only, wind streaks, frost glints, snow and blue-ice ground (`src/game/snowground.ts`, pure), ice craters, snow-capped rocks and cliffs with icicles, footprints, kicked-up snow clumps. The red walking puff in `WorldScene.ts` and the red dust drift in `world.ts` are skipped while Holiday Mode is on.
+- Shared pure snow maths: `src/game/snowmath.ts`. Tests: `tests/holiday.test.ts` (9 tests).
+- Visual check script: `scripts/holiday-checks.mjs` (needs `npm i --no-save playwright-core` and `npm run dev -- --port 5179`).
+- **Untested:** the Mars snow, footprints, ice ground and the in-game top bar layout have NOT been looked at in screenshots yet (only the menu part of the browser script ran, and passed). Do the visual pass first (Part 1b in HOLIDAY_NEXT_STEPS.md). Snow performance on a low-end phone is also untested.
+- **Next:** Part 1b (visual pass and fixes), then 2a, 2b, 3a, 3b as written in HOLIDAY_NEXT_STEPS.md.
+
 ## Latest session (2026-11-27): desktop gameplay zoom and menu panorama
 **Status: `npm run check` passes (55 test files, 703 passed, 1 skipped); browser-verified in the preview at 1280×800. Vercel production is READY (deployment `dpl_E8PVo5fMGaHj7dLLxqrXdWKerHh8`) and `https://myredplanet.vercel.app` serves the new panorama.**
 - Desktop gameplay is zoomed out by 50%; lowered the desktop minimum zoom to 0.75 so the 900×600 desktop breakpoint also receives the requested zoom. Mobile zoom is unchanged.

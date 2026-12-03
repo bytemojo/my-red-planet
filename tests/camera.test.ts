@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cameraZoom, isDesktopView } from '../src/game/camera';
+import { cameraZoom, isDesktopView, isTabletView } from '../src/game/camera';
 describe('camera zoom', () => {
   it('phones keep the old close view', () => { expect(cameraZoom(390, 780)).toBe(1); expect(cameraZoom(412, 915)).toBe(1); expect(cameraZoom(780, 390)).toBe(1); });
+  it('coarse-pointer tablets zoom out by 40%', () => {
+    expect(isTabletView(768, 1024, true)).toBe(true);
+    expect(cameraZoom(768, 1024, true)).toBe(1.25);
+    expect(cameraZoom(1024, 768, true)).toBe(0.75);
+  });
   it('desktop is zoomed out by 50%: 2 -> 1 at 1280x800, 2.5 -> 1.25 at 1920x1080', () => {
     expect(cameraZoom(900, 600)).toBe(0.75);
     expect(isDesktopView(1280, 800)).toBe(true); expect(cameraZoom(1280, 800)).toBe(1); expect(cameraZoom(1920, 1080)).toBe(1.25);

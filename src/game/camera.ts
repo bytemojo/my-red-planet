@@ -1,11 +1,19 @@
 // Camera zoom for the world view (pure, tested). Phones keep the close view. Desktop zooms OUT by 50%
 // (zoom x 0.5, kept on 0.25 steps so the pixel art stays crisp) so more of the base and outside world is visible.
+// Coarse-pointer tablets zoom out another 40% (x 0.6) for the larger, touch-friendly play field.
 export const DESKTOP_MIN_W = 900, DESKTOP_MIN_H = 600, DESKTOP_ZOOM_FACTOR = 0.5;
+export const TABLET_MIN_SIDE = 600, TABLET_ZOOM_FACTOR = 0.6;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const q = (z: number) => Math.round(z * 4) / 4;
 export const isDesktopView = (w: number, h: number): boolean => w >= DESKTOP_MIN_W && h >= DESKTOP_MIN_H;
+export const isTabletView = (w: number, h: number, coarse = false): boolean =>
+  coarse && w >= TABLET_MIN_SIDE && h >= TABLET_MIN_SIDE;
 /** The old rule (one 12-tile band fits the short side, 0.25 steps, 1 to 2.5), then 50% further out on desktop. */
-export function cameraZoom(w: number, h: number): number {
+export function cameraZoom(w: number, h: number, coarse = false): number {
   const base = clamp(q(Math.min(w, h) / (32 * 12)), 1, 2.5);
+  if (isTabletView(w, h, coarse)) {
+    const current = isDesktopView(w, h) ? Math.max(0.75, q(base * DESKTOP_ZOOM_FACTOR)) : base;
+    return Math.max(0.75, q(current * TABLET_ZOOM_FACTOR));
+  }
   return isDesktopView(w, h) ? Math.max(0.75, q(base * DESKTOP_ZOOM_FACTOR)) : base;
 }

@@ -17,6 +17,7 @@ import { SOLAR_PANEL_ORIGINS } from './solar-panel-layout';
 import { T, W, H, KITCHEN, CRATERS, buildLayout } from './layout';
 import { DUST_PUFFS, craterOps, dustPuff, groundTileOps, rockShadowOps, type Op } from './ground';
 import { cropStateFor } from './pixelart';
+import { buildHolidayWorld } from './holiday-world';
 export { T, W, H };
 export const world: any = { ready: false };
 export function buildWorld(scene: any, ctx: any) {
@@ -229,14 +230,16 @@ const { clamp } = ctx; const S = ctx.S;
  world.player=player;world.shadow=shadow;world.scene=scene;world.anim=0;
  const arrow=scene.add.graphics().setDepth(9990);world.arrow=arrow;
  const cam=scene.cameras.main;cam.setBounds(0,0,W*T,H*T);cam.startFollow(player,true,.14,.14);cam.roundPixels=true;
- const fit=()=>{const w=scene.scale.width,h=scene.scale.height;cam.setZoom(cameraZoom(w,h))};fit();scene.scale.on('resize',fit);
+ const fit=()=>{const w=scene.scale.width,h=scene.scale.height;const coarse=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches;cam.setZoom(cameraZoom(w,h,coarse))};fit();scene.scale.on('resize',fit);
  world.pop=(x,y,txt,color='#fff')=>{const t=scene.add.text(x,y,txt,{fontFamily:'Rajdhani, sans-serif',fontSize:'16px',fontStyle:'700',color,stroke:'#000',strokeThickness:3}).setOrigin(.5).setDepth(9999).setResolution(2);scene.tweens.add({targets:t,y:y-36,alpha:0,duration:1600,ease:'Cubic.easeOut',onComplete:()=>t.destroy()})};
  // Step 28b: very light dust drift over the outdoor ground (hidden over the base; still with reduced motion)
  {const reduceMo=()=>typeof document!=='undefined'&&(document.documentElement.dataset.reduce==='1'||(typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches));
   const dg=scene.add.graphics().setDepth(2);let lastDust=-1;
-  dyn.push(t=>{const ts=reduceMo()?0:t/1000;const q=Math.floor(ts*4);if(q===lastDust)return;lastDust=q;dg.clear();
+  dyn.push(t=>{if(world.holidayOn){if(lastDust!==-2){dg.clear();lastDust=-2}return}const ts=reduceMo()?0:t/1000;const q=Math.floor(ts*4);if(q===lastDust)return;lastDust=q;dg.clear();
    for(let i=0;i<DUST_PUFFS;i++){const d=dustPuff(i,ts,W,H);const hit=[-.5,0,.5].some(k=>{const tx=Math.floor((d.x+k*d.w)/T),ty=Math.floor(d.y/T);return tx>=0&&ty>=0&&tx<W&&ty<H&&inside[ty][tx]});if(hit)continue;
     dg.fillStyle(0xe9a070,d.a);dg.fillEllipse(d.x,d.y,d.w,d.h);dg.fillStyle(0xffd0a8,d.a*.6);dg.fillEllipse(d.x+d.w*.12,d.y-d.h*.1,d.w*.6,d.h*.55)}})}
  world.dyn=dyn;world.dust();world.ready=true;world.puff=0;
+ // Holiday Mode (December only, off by default): snow, icy ground and footprints are drawn on top and hidden again when it is switched off. See game/holiday-world.ts.
+ buildHolidayWorld(scene,world,ctx,{inside,kind,terrain,rocks});
 world.sync();world.ready=true;
 }

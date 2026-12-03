@@ -36,6 +36,7 @@
   <!-- MENU -->
   <section id="menu" class="screen">
     <canvas id="stars" aria-hidden="true"></canvas>
+    <canvas id="snow-back" class="snow-layer snow-back" aria-hidden="true" hidden></canvas>
     <div class="menu-inner">
       <h1 class="menu-brand"><img src="/menu-logo.png" alt="My Little Red Planet — Explore Mars and make it your home" width="2046" height="768" fetchpriority="high"></h1>
       <nav class="menu-list" aria-label="Main menu">
@@ -48,6 +49,7 @@
         <button class="holo-btn" data-act="settings"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3M4 4l2 2M14 14l2 2M16 4l-2 2M6 14l-2 2" stroke="currentColor" stroke-width="2"/></svg>Settings</button>
       </nav>
     </div>
+    <canvas id="snow-front" class="snow-layer snow-front" aria-hidden="true" hidden></canvas>
     <button class="sun-card" id="sun-card" type="button" aria-live="polite" aria-label="Solar forecast loading" aria-busy="true">
       <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12m0-14.14-2.12 2.12m-9.9 9.9-2.12 2.12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <span id="sun-label">CHECKING</span>
@@ -55,6 +57,7 @@
     <div id="modal-host"></div>
   </section>
   <button id="sound-toggle" class="sound-toggle" aria-label="Mute all sound" aria-pressed="false"><span aria-hidden="true">♪</span></button>
+  <button id="holiday-toggle" class="holiday-toggle" type="button" aria-pressed="false" aria-label="Turn Happy Holiday Mode on" title="Happy Holiday Mode" hidden></button>
 
   <!-- GAME -->
   <section id="game" class="screen" hidden>

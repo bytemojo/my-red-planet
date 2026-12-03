@@ -6,6 +6,7 @@ import type { GameState } from '../core/types';
 import { initSunCard, openWiki } from './episode';
 import { cleanNameInput, validateName } from '../core/player';
 import { openAstronautQuiz } from '../minigames/astronaut-quiz';
+import { menuSnow } from './snow';
 
 const store = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem('mrp.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -94,7 +95,7 @@ function showSettings() {
   // The same one-name rule as the character creator; settings.name is the only source for {name}.
   ($('#callsign', h) as HTMLInputElement).addEventListener('input', e => { const inp = e.target as HTMLInputElement, c = cleanNameInput(inp.value); if (c !== inp.value) inp.value = c; const v = validateName(c); ($('#callsign-err', h) as HTMLElement).textContent = v.ok ? '' : v.error; if (v.ok) { settings.name = v.name; if (settings.look) settings.look = { ...settings.look, name: v.name }; saveSettings(); } });
 }
-export const applyMotion = () => { document.documentElement.dataset.reduce = settings.reduce ? '1' : '0'; if (!settings.reduce) startFrame(); };
+export const applyMotion = () => { document.documentElement.dataset.reduce = settings.reduce ? '1' : '0'; if (!settings.reduce) startFrame(); menuSnow.sync(); };
 
 function launchAstronautQuiz() {
   openAstronautQuiz({
@@ -116,7 +117,7 @@ function launchAstronautQuiz() {
 
 export function initMenu(h: { play(): void; cont(): void; hasSave(): boolean }) {
   document.querySelectorAll('[data-ic]').forEach(e => { (e as HTMLElement).innerHTML = ICON[(e as HTMLElement).dataset.ic!] ?? ''; });
-  initStars(); applyMotion(); startFrame(); music.set('menu');
+  initStars(); menuSnow.init(); applyMotion(); startFrame(); music.set('menu');
   void initSunCard();
   $('#btn-continue').hidden = !h.hasSave();
   document.querySelectorAll('.menu-list [data-act]').forEach(b => ((b as HTMLElement).onclick = () => {
@@ -125,7 +126,7 @@ export function initMenu(h: { play(): void; cont(): void; hasSave(): boolean }) 
   }));
 }
 export const menuControls = {
-  show(hasSave: boolean) { $('#menu').hidden = false; $('#game').hidden = true; $('#btn-continue').hidden = !hasSave; $('#modal-host').innerHTML = ''; startFrame(); music.set('menu'); },
-  hide() { starsOn = false; $('#menu').hidden = true; $('#game').hidden = false; music.set('game'); },
+  show(hasSave: boolean) { $('#menu').hidden = false; $('#game').hidden = true; $('#btn-continue').hidden = !hasSave; $('#modal-host').innerHTML = ''; startFrame(); menuSnow.sync(); music.set('menu'); },
+  hide() { starsOn = false; $('#menu').hidden = true; $('#game').hidden = false; menuSnow.sync(); music.set('game'); },
   redraw() { drawStars(0); },
 };

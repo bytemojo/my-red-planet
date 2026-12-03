@@ -1,4 +1,6 @@
 // Sound effects ported from the legacy prototype (WebAudio beeps, no asset files).
+import { holidayAvailable, holidayOn, onHolidayChange } from './holiday';
+
 export const settings = (() => {
   // name: the player's first name (one source of truth for {name}); look: the character creator's choices.
   const base = { sound: true, reduce: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, name: 'Rookie', look: null as null | { name: string; skin: number; hair: number; style: 'long' | 'short' } };
@@ -14,8 +16,10 @@ let musicStarted = false;
 let musicGeneration = 0;
 let indoorSource: HTMLAudioElement | null = null;
 let outdoorSource: HTMLAudioElement | null = null;
+let holidaySource: HTMLAudioElement | null = null;
 let indoorGain: GainNode | null = null;
 let outdoorGain: GainNode | null = null;
+let holidayGain: GainNode | null = null;
 let crossfadeTimer: number | undefined;
 const resumeContext = async () => {
   if (!AC || AC.state !== 'suspended') return;
@@ -39,18 +43,23 @@ const makeMusicSource = (file: string) => {
   return el;
 };
 const ensureMusic = () => {
-  if (indoorSource && outdoorSource) return;
+  if (indoorSource && outdoorSource && holidaySource) return;
   const ac = ensureAudio();
   indoorSource = makeMusicSource('./audio/indoor-lofi-jpop.mp3');
   outdoorSource = makeMusicSource('./audio/outdoor-scifi-mystery.mp3');
+  holidaySource = makeMusicSource('./audio/holiday-lofi-pop.mp3');
   indoorGain = ac.createGain();
   outdoorGain = ac.createGain();
+  holidayGain = ac.createGain();
   indoorGain.gain.value = settings.sound ? 1 : 0;
   outdoorGain.gain.value = 0;
+  holidayGain.gain.value = 0;
   const indoorMedia = ac.createMediaElementSource(indoorSource);
   const outdoorMedia = ac.createMediaElementSource(outdoorSource);
+  const holidayMedia = ac.createMediaElementSource(holidaySource);
   indoorMedia.connect(indoorGain).connect(ac.destination);
   outdoorMedia.connect(outdoorGain).connect(ac.destination);
+  holidayMedia.connect(holidayGain).connect(ac.destination);
 };
 const setGain = (gain: GainNode | null, value: number, seconds = 1.8) => {
   if (!gain || !AC) return;
@@ -64,6 +73,7 @@ const pauseMusic = () => {
   if (crossfadeTimer !== undefined) { window.clearTimeout(crossfadeTimer); crossfadeTimer = undefined; }
   indoorSource?.pause();
   outdoorSource?.pause();
+  holidaySource?.pause();
   musicStarted = false;
 };
 const playMusic = async () => {
@@ -71,23 +81,27 @@ const playMusic = async () => {
   const generation = musicGeneration;
   ensureMusic();
   await resumeContext();
-  if (generation !== musicGeneration || !settings.sound || !musicMode || !indoorSource || !outdoorSource) return;
+  if (generation !== musicGeneration || !settings.sound || !musicMode || !indoorSource || !outdoorSource || !holidaySource) return;
+  const active = musicMode === 'menu'
+    ? holidayAvailable() ? holidaySource : indoorSource
+    : holidayOn() ? holidaySource : null;
+  if (!active) { indoorSource.pause(); outdoorSource.pause(); holidaySource.pause(); musicStarted = false; return; }
+  indoorSource.pause();
+  outdoorSource.pause();
+  holidaySource.pause();
+  if (!active) return;
   try {
-    if (!indoorSource.paused && !outdoorSource.paused) return;
-    await Promise.all([
-      indoorSource.paused ? indoorSource.play() : Promise.resolve(),
-      outdoorSource.paused ? outdoorSource.play() : Promise.resolve(),
-    ]);
+    if (!active.paused) return;
+    await active.play();
     if (generation !== musicGeneration || !settings.sound || !musicMode) {
-      indoorSource.pause();
-      outdoorSource.pause();
+      active.pause();
       musicStarted = false;
       return;
     }
     musicStarted = true;
   } catch (error) {
     if (generation !== musicGeneration) return;
-    indoorSource.pause(); outdoorSource.pause(); musicStarted = false;
+    active.pause(); musicStarted = false;
     console.warn('Game music playback failed; it will retry after the next player action.', error);
   }
 };
@@ -100,10 +114,26 @@ const crossfadeLocation = (location: 'indoor' | 'outdoor') => {
   if (!settings.sound) {
     setGain(indoorGain, 0);
     setGain(outdoorGain, 0);
+    setGain(holidayGain, 0);
     return;
   }
-  setGain(indoorGain, location === 'indoor' ? 1 : 0);
-  setGain(outdoorGain, location === 'outdoor' ? 1 : 0);
+  if (musicMode === 'menu' && holidayAvailable()) {
+    setGain(indoorGain, 0);
+    setGain(outdoorGain, 0);
+    setGain(holidayGain, 1);
+  } else if (musicMode === 'menu') {
+    setGain(indoorGain, 1);
+    setGain(outdoorGain, 0);
+    setGain(holidayGain, 0);
+  } else if (musicMode === 'game' && holidayOn()) {
+    setGain(indoorGain, 0);
+    setGain(outdoorGain, 0);
+    setGain(holidayGain, 1);
+  } else if (musicMode === 'game') {
+    setGain(indoorGain, 0);
+    setGain(outdoorGain, 0);
+    setGain(holidayGain, 0);
+  }
   void playMusic();
 };
 export const setSoundEnabled = (enabled: boolean) => {
@@ -113,6 +143,7 @@ export const setSoundEnabled = (enabled: boolean) => {
   if (!enabled) {
     setGain(indoorGain, 0, 0.02);
     setGain(outdoorGain, 0, 0.02);
+    setGain(holidayGain, 0, 0.02);
     pauseMusic();
   } else if (musicMode) {
     crossfadeLocation(musicMode === 'menu' ? 'indoor' : musicLocation);
@@ -120,6 +151,11 @@ export const setSoundEnabled = (enabled: boolean) => {
   window.dispatchEvent(new Event('mrp:global-sound-change'));
   return settings.sound;
 };
+if (typeof window !== 'undefined') {
+  onHolidayChange(() => {
+    if (musicMode) crossfadeLocation(musicLocation);
+  });
+}
 function beep(f = 660, d = 0.09, type: OscillatorType = 'sine', v = 0.05, delay = 0) {
   if (!settings.sound) return;
   try {
