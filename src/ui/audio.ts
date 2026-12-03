@@ -84,7 +84,7 @@ const playMusic = async () => {
   if (generation !== musicGeneration || !settings.sound || !musicMode || !indoorSource || !outdoorSource || !holidaySource) return;
   const active = musicMode === 'menu'
     ? holidayAvailable() ? holidaySource : indoorSource
-    : holidayOn() ? holidaySource : null;
+    : holidayOn() ? holidaySource : musicLocation === 'outdoor' ? outdoorSource : indoorSource;
   if (!active) { indoorSource.pause(); outdoorSource.pause(); holidaySource.pause(); musicStarted = false; return; }
   indoorSource.pause();
   outdoorSource.pause();
@@ -130,8 +130,8 @@ const crossfadeLocation = (location: 'indoor' | 'outdoor') => {
     setGain(outdoorGain, 0);
     setGain(holidayGain, 1);
   } else if (musicMode === 'game') {
-    setGain(indoorGain, 0);
-    setGain(outdoorGain, 0);
+    setGain(indoorGain, musicLocation === 'indoor' ? 1 : 0);
+    setGain(outdoorGain, musicLocation === 'outdoor' ? 1 : 0);
     setGain(holidayGain, 0);
   }
   void playMusic();

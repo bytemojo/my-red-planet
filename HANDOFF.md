@@ -11,6 +11,15 @@
 - Untested: phone layout, tree at night, EVA suit-up animation, sleep pod appearance, and loading an old save with Holiday Mode on.
 - **Next:** continue 2b (base lights/decorations), then outdoor snowmen and 3b polish.
 
+## Latest session (2026-12-03): Gameplay music routing
+**Status: fixed and verified; `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Browser audio check passes.**
+- Gameplay now plays the indoor track inside and the outdoor track outside when Holiday Mode is off.
+- Holiday Mode still switches gameplay to the holiday track; the December menu holiday track remains independent of the mode toggle.
+- Updated the README and browser audio check for the expected routing.
+- Browser check (`scripts/holiday-music-check.mjs`, Vite on port 5183) verified the December menu, Holiday gameplay, indoor gameplay after switching Holiday Mode off, and outdoor gameplay after moving outside.
+- Build retains the existing Vite warning that `src/ui/quiz.ts` is both dynamically and statically imported.
+- **Untested:** human listening on speakers.
+
 ## Latest session (2026-12-02): Holiday music
 **Status: Holiday lofi music implemented; browser audio checks and `npm run check` pass.**
 - Added `public/audio/holiday-lofi-pop.mp3`, using the supplied ZephiraMusic lofi-pop track.
