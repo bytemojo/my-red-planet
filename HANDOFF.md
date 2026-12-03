@@ -2,6 +2,9 @@
 
 ## Latest session (2026-12-03): mobile Episode HUD and deploy
 **Status: `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Local touch browser pass succeeds.**
+- Pushed commit `97365fb` and deployed it to Vercel production.
+- Deployment `dpl_8zoRCmteZ52ChYc5aeoHJRLQCySc` is READY.
+- Production alias: `https://myredplanet.vercel.app`
 - Added a compact, collapsible Episode HUD for phone layouts, highlighting the highest-risk meter and restoring the controls after a few seconds.
 - Kept the HUD behavior and desktop/tablet camera work together without changing the desktop view.
 - Added DOM-safe module initialization so UI imports remain testable outside a browser.
