@@ -1,5 +1,14 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-03): mobile gameplay zoom and deploy
+**Status: `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Phone browser check confirms the requested zoom.**
+- Increased phone gameplay zoom by 20% from the previous effective zoom: 390x844 now uses `0.6` instead of `0.5`; 600x580 uses `0.9` instead of `0.75`. Desktop and coarse-pointer tablet zoom are unchanged.
+- Bumped the offline service-worker cache to `mrp-v11` so returning players receive the updated app.
+- Browser verification at 390x844 confirmed camera zoom `0.6`; the gameplay screenshot showed the closer view.
+- Pushed commits `f8d0871` and `ea05d8c` (including the preceding mobile UI patch commit `3779229`).
+- Vercel deployment `dpl_8NUVPVJgKzPt7PFfa3onqLv5RXSX` is READY at `https://myredplanet.vercel.app`.
+- Untested: physical-device rendering on phones with different pixel densities.
+
 ## Latest session (2026-12-03): mobile UI fixes
 **Status: `npm run check` passes (57 test files, 730 passed, 1 skipped, type-check and production build). Desktop/mobile browser checks pass.**
 - Applied `mobile-ui-fixes.patch`: increased phone zoom-out, compacted the phone menu and pause panel, and made phone Episode meters start collapsed with only the most critical meters surfaced.
