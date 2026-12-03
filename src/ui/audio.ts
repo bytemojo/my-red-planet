@@ -1,5 +1,6 @@
 // Sound effects ported from the legacy prototype (WebAudio beeps, no asset files).
-import { holidayAvailable, holidayOn, onHolidayChange } from './holiday';
+import { holidayAvailable } from './holiday';
+import { FADE_SECONDS, fadeCurve, pickTrack, type MusicLocation, type MusicMode, type Track } from '../core/music';
 
 export const settings = (() => {
   // name: the player's first name (one source of truth for {name}); look: the character creator's choices.
@@ -10,17 +11,11 @@ export const saveSettings = () => { try { localStorage.setItem('mrp.settings', J
 
 let AC: AudioContext | undefined;
 let resumeAudio: Promise<void> | null = null;
-let musicMode: 'menu' | 'game' | null = null;
-let musicLocation: 'indoor' | 'outdoor' = 'indoor';
-let musicStarted = false;
-let musicGeneration = 0;
-let indoorSource: HTMLAudioElement | null = null;
-let outdoorSource: HTMLAudioElement | null = null;
-let holidaySource: HTMLAudioElement | null = null;
-let indoorGain: GainNode | null = null;
-let outdoorGain: GainNode | null = null;
-let holidayGain: GainNode | null = null;
-let crossfadeTimer: number | undefined;
+let musicMode: MusicMode = null;
+let musicLocation: MusicLocation = 'indoor';
+interface Voice { el: HTMLAudioElement; gain: GainNode; pauseTimer?: number }
+let voices: Record<Track, Voice> | null = null;
+let generation = 0; // bumped on every hard stop so a play() that resolves late cannot restart music
 const resumeContext = async () => {
   if (!AC || AC.state !== 'suspended') return;
   if (!resumeAudio) {
@@ -35,127 +30,68 @@ const ensureAudio = () => {
   if (AC.state === 'suspended') void resumeContext();
   return AC;
 };
-const makeMusicSource = (file: string) => {
-  const el = new Audio(file);
-  el.loop = true;
-  el.preload = 'auto';
-  el.addEventListener('error', () => console.error(`Game music failed to load: ${file}`, el.error));
-  return el;
-};
-const ensureMusic = () => {
-  if (indoorSource && outdoorSource && holidaySource) return;
+const FILES: Record<Track, string> = { indoor: './audio/indoor-lofi-jpop.mp3', outdoor: './audio/outdoor-scifi-mystery.mp3', holiday: './audio/holiday-lofi-pop.mp3' };
+const ensureMusic = (): Record<Track, Voice> => {
+  if (voices) return voices;
   const ac = ensureAudio();
-  indoorSource = makeMusicSource('./audio/indoor-lofi-jpop.mp3');
-  outdoorSource = makeMusicSource('./audio/outdoor-scifi-mystery.mp3');
-  holidaySource = makeMusicSource('./audio/holiday-lofi-pop.mp3');
-  indoorGain = ac.createGain();
-  outdoorGain = ac.createGain();
-  holidayGain = ac.createGain();
-  indoorGain.gain.value = settings.sound ? 1 : 0;
-  outdoorGain.gain.value = 0;
-  holidayGain.gain.value = 0;
-  const indoorMedia = ac.createMediaElementSource(indoorSource);
-  const outdoorMedia = ac.createMediaElementSource(outdoorSource);
-  const holidayMedia = ac.createMediaElementSource(holidaySource);
-  indoorMedia.connect(indoorGain).connect(ac.destination);
-  outdoorMedia.connect(outdoorGain).connect(ac.destination);
-  holidayMedia.connect(holidayGain).connect(ac.destination);
+  const make = (file: string): Voice => {
+    const el = new Audio(file);
+    el.loop = true; el.preload = 'auto';
+    el.addEventListener('error', () => console.error(`Game music failed to load: ${file}`, el.error));
+    const gain = ac.createGain(); gain.gain.value = 0; // every track starts silent; fades bring the right one in
+    ac.createMediaElementSource(el).connect(gain).connect(ac.destination);
+    return { el, gain };
+  };
+  return (voices = { indoor: make(FILES.indoor), outdoor: make(FILES.outdoor), holiday: make(FILES.holiday) });
 };
-const setGain = (gain: GainNode | null, value: number, seconds = 1.8) => {
-  if (!gain || !AC) return;
-  const now = AC.currentTime;
+/** Equal-power fade of one track to `to` (0 or 1). Starts from wherever the gain is right now, so interrupted fades never jump. */
+const fade = (gain: GainNode, to: number, seconds = FADE_SECONDS) => {
+  if (!AC) return;
+  const now = AC.currentTime, from = gain.gain.value;
   gain.gain.cancelScheduledValues(now);
-  gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, value), now + seconds);
+  gain.gain.setValueAtTime(from, now);
+  if (Math.abs(from - to) < 0.001) { gain.gain.setValueAtTime(to, now + 0.01); return; }
+  try { gain.gain.setValueCurveAtTime(fadeCurve(from, to), now + 0.01, Math.max(0.05, seconds)); }
+  catch { gain.gain.linearRampToValueAtTime(to, now + seconds); }
 };
-const pauseMusic = () => {
-  musicGeneration++;
-  if (crossfadeTimer !== undefined) { window.clearTimeout(crossfadeTimer); crossfadeTimer = undefined; }
-  indoorSource?.pause();
-  outdoorSource?.pause();
-  holidaySource?.pause();
-  musicStarted = false;
+const wanted = (): Track | null => (settings.sound ? pickTrack(musicMode, musicLocation, holidayAvailable()) : null);
+const startVoice = async (v: Voice) => {
+  if (v.pauseTimer !== undefined) { window.clearTimeout(v.pauseTimer); v.pauseTimer = undefined; }
+  if (!v.el.paused) return;
+  const g = generation;
+  try { await v.el.play(); if (g !== generation) v.el.pause(); }
+  catch (error) { console.warn('Game music playback failed; it will retry after the next player action.', error); }
 };
-const playMusic = async () => {
-  if (!settings.sound || !musicMode) return;
-  const generation = musicGeneration;
-  ensureMusic();
+/** Fade the wanted track in and every other track out. Outgoing tracks are only paused once they are silent, so the blend is audible. */
+const applyMusic = async () => {
+  if (!voices && !wanted()) return;
+  const all = ensureMusic(), want = wanted();
   await resumeContext();
-  if (generation !== musicGeneration || !settings.sound || !musicMode || !indoorSource || !outdoorSource || !holidaySource) return;
-  const active = musicMode === 'menu'
-    ? holidayAvailable() ? holidaySource : indoorSource
-    : holidayOn() ? holidaySource : musicLocation === 'outdoor' ? outdoorSource : indoorSource;
-  if (!active) { indoorSource.pause(); outdoorSource.pause(); holidaySource.pause(); musicStarted = false; return; }
-  indoorSource.pause();
-  outdoorSource.pause();
-  holidaySource.pause();
-  if (!active) return;
-  try {
-    if (!active.paused) return;
-    await active.play();
-    if (generation !== musicGeneration || !settings.sound || !musicMode) {
-      active.pause();
-      musicStarted = false;
-      return;
-    }
-    musicStarted = true;
-  } catch (error) {
-    if (generation !== musicGeneration) return;
-    active.pause(); musicStarted = false;
-    console.warn('Game music playback failed; it will retry after the next player action.', error);
+  for (const name of Object.keys(all) as Track[]) {
+    const v = all[name];
+    if (name === want) { void startVoice(v); fade(v.gain, 1); continue; }
+    if (v.el.paused) { v.gain.gain.value = 0; continue; }
+    fade(v.gain, 0);
+    if (v.pauseTimer !== undefined) window.clearTimeout(v.pauseTimer);
+    v.pauseTimer = window.setTimeout(() => { v.pauseTimer = undefined; if (wanted() !== name) v.el.pause(); }, FADE_SECONDS * 1000 + 150);
   }
 };
-const crossfadeLocation = (location: 'indoor' | 'outdoor') => {
-  if (!musicMode) return;
-  musicLocation = location;
-  ensureMusic();
-  if (crossfadeTimer) window.clearTimeout(crossfadeTimer);
-  crossfadeTimer = window.setTimeout(() => crossfadeTimer = undefined, 1900);
-  if (!settings.sound) {
-    setGain(indoorGain, 0);
-    setGain(outdoorGain, 0);
-    setGain(holidayGain, 0);
-    return;
+const stopMusic = () => {
+  generation++;
+  if (!voices) return;
+  for (const v of Object.values(voices)) {
+    if (v.pauseTimer !== undefined) { window.clearTimeout(v.pauseTimer); v.pauseTimer = undefined; }
+    v.gain.gain.cancelScheduledValues(0); v.gain.gain.value = 0; v.el.pause();
   }
-  if (musicMode === 'menu' && holidayAvailable()) {
-    setGain(indoorGain, 0);
-    setGain(outdoorGain, 0);
-    setGain(holidayGain, 1);
-  } else if (musicMode === 'menu') {
-    setGain(indoorGain, 1);
-    setGain(outdoorGain, 0);
-    setGain(holidayGain, 0);
-  } else if (musicMode === 'game' && holidayOn()) {
-    setGain(indoorGain, 0);
-    setGain(outdoorGain, 0);
-    setGain(holidayGain, 1);
-  } else if (musicMode === 'game') {
-    setGain(indoorGain, musicLocation === 'indoor' ? 1 : 0);
-    setGain(outdoorGain, musicLocation === 'outdoor' ? 1 : 0);
-    setGain(holidayGain, 0);
-  }
-  void playMusic();
 };
 export const setSoundEnabled = (enabled: boolean) => {
   if (settings.sound === enabled) return settings.sound;
   settings.sound = enabled;
   saveSettings();
-  if (!enabled) {
-    setGain(indoorGain, 0, 0.02);
-    setGain(outdoorGain, 0, 0.02);
-    setGain(holidayGain, 0, 0.02);
-    pauseMusic();
-  } else if (musicMode) {
-    crossfadeLocation(musicMode === 'menu' ? 'indoor' : musicLocation);
-  }
+  if (!enabled) stopMusic(); else if (musicMode) void applyMusic();
   window.dispatchEvent(new Event('mrp:global-sound-change'));
   return settings.sound;
 };
-if (typeof window !== 'undefined') {
-  onHolidayChange(() => {
-    if (musicMode) crossfadeLocation(musicLocation);
-  });
-}
 function beep(f = 660, d = 0.09, type: OscillatorType = 'sine', v = 0.05, delay = 0) {
   if (!settings.sound) return;
   try {
@@ -195,18 +131,17 @@ function sweep(f0: number, f1: number, d: number, type: OscillatorType = 'sine',
 }
 function bell(f: number, d = 1.1, v = 0.07, delay = 0) { beep(f, d, 'sine', v, delay); beep(f * 2.01, d * 0.5, 'sine', v * 0.35, delay); beep(f * 3.02, d * 0.25, 'sine', v * 0.12, delay); }
 export const music = {
-  set(mode: 'menu' | 'game' | null) {
+  set(mode: MusicMode) {
     musicMode = mode;
-    if (!mode) {
-      pauseMusic();
-      return;
-    }
-    crossfadeLocation(mode === 'menu' ? 'indoor' : musicLocation);
+    if (!mode) { stopMusic(); return; }
+    void applyMusic();
   },
-  location(location: 'indoor' | 'outdoor') {
-    if (location !== musicLocation) crossfadeLocation(location);
+  location(location: MusicLocation) {
+    if (location === musicLocation) return;
+    musicLocation = location;
+    if (musicMode) void applyMusic();
   },
-  wake() { if (!musicMode || !settings.sound) return; void playMusic(); },
+  wake() { const w = wanted(); if (!musicMode || !w || (voices && !voices[w].el.paused)) return; void applyMusic(); }, // only acts when the wanted track is not already playing (first tap on mobile, or after a blocked autoplay)
   toggle() { return setSoundEnabled(!settings.sound); },
 };
 export const sfx = {

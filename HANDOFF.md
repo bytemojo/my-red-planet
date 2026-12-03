@@ -349,3 +349,10 @@ Generated pixel characters (`src/game/pixelart.ts`, `sprites.ts`), crew quarters
 
 ## Commands
 `npm install` · `npm run dev` · `npm run check` · browser scripts (after `npm i --no-save playwright-core`, Chrome, dev server on 5179): `node scripts/ep1-playthrough.mjs <outdir>` and `node scripts/ep1-checks.mjs <outdir>`
+
+## 2026-12-03 Mobile zoom + music fades
+- Done: phone camera zoom set to 0.8 of base (0.6 before; was too far out). Desktop/tablet unchanged. Tests updated.
+- Done: music engine rewritten (`src/ui/audio.ts`, pure rules in `src/core/music.ts`). In December the holiday song plays everywhere (menu and gameplay), independent of the visual Holiday Mode. Other months: indoor/outdoor by location. Every switch is a 2s equal-power crossfade; outgoing tracks pause only after fading out.
+- Audio files replaced with the compressed 128 kbps versions; service worker cache bumped to mrp-v12.
+- Verified: `npm run check` passes (739 tests; 1 skipped, plus type-check and build).
+- Untested: browser-visible smoke, real-device listening and phone zoom feel.
