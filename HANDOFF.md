@@ -2,6 +2,9 @@
 
 ## Latest session (2026-12-04): supplied update archive applied
 **Status: update applied and verified. `npm run check` passes (59 test files, 739 passed, 1 skipped, type-check and production build); local browser zoom smoke passes.**
+- Pushed commit `c8590d9` to `origin/master`.
+- Explicit Vercel production deployment `dpl_2P8vV93xUVQysG8mMeAd5hakAXGQ` is READY and aliased to `https://myredplanet.vercel.app`.
+- Production verification confirmed the page and compressed holiday audio asset return HTTP 200; the holiday asset now reports `1,711,724` bytes.
 - Replaced the bundled music tracks with the supplied compressed 128 kbps versions and retained the current `mrp-v12` service-worker cache.
 - Applied desktop 15% closer gameplay zoom, camera tests, SFX re-wiring, footsteps, airlock pressure sounds, intercom rings, kitchen steam/ding sounds, and one global button click sound.
 - The supplied patch had to be ported manually because it targeted an earlier Git baseline; already-present mobile zoom and music crossfade work was preserved.
