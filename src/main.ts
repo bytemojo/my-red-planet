@@ -20,6 +20,8 @@ import { masteryDetail, masteryLine, masteryScore } from './core/score';
 import { ICON } from './ui/icons';
 import { SNOWFLAKE_SVG, holidayAvailable, holidayOn, onHolidayChange, toggleHoliday } from './ui/holiday';
 import { initMarsLink } from './ui/mars-link';
+// Every button gets a click sound. Quiz controls keep their own sounds.
+document.addEventListener('click', e => { const b = (e.target as Element | null)?.closest?.('button, .holo-btn, [role="button"]'); if (b && !(b as HTMLButtonElement).disabled && !b.closest('.aq')) sfx.click(); }, true);
 
 let game: Phaser.Game | null = null;
 let scene: WorldScene | null = null;

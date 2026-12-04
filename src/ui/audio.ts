@@ -144,8 +144,10 @@ export const music = {
   wake() { const w = wanted(); if (!musicMode || !w || (voices && !voices[w].el.paused)) return; void applyMusic(); }, // only acts when the wanted track is not already playing (first tap on mobile, or after a blocked autoplay)
   toggle() { return setSoundEnabled(!settings.sound); },
 };
+let stepFlip = false;
+let lastClick = 0; // buttons call sfx.click themselves AND the global listener does: this keeps it to one click per tap
 export const sfx = {
-  click: () => { ensureAudio(); music.wake(); beep(1250, 0.03, 'square', 0.022); beep(520, 0.06, 'square', 0.028); beep(150, 0.05, 'sine', 0.05); },
+  click: () => { const n = performance.now(); if (n - lastClick < 70) return; lastClick = n; ensureAudio(); music.wake(); beep(1250, 0.03, 'square', 0.022); beep(520, 0.06, 'square', 0.028); beep(150, 0.05, 'sine', 0.05); },
   pickup: () => { burst({ d: 0.12, f0: 2600, f1: 4200, q: 0.7, v: 0.05 }); sweep(480, 880, 0.1, 'triangle', 0.055, 0.03); },
   putdown: () => { sweep(260, 120, 0.12, 'sine', 0.09); burst({ d: 0.06, f0: 900, q: 0.8, v: 0.06 }); },
   locker: () => { beep(1800, 0.02, 'square', 0.03); burst({ d: 0.3, f0: 700, f1: 1500, q: 1.2, v: 0.07, delay: 0.02 }); sweep(140, 90, 0.18, 'sine', 0.07, 0.24); },
@@ -181,6 +183,11 @@ export const sfx = {
   alarm: () => { beep(980, 0.14, 'sawtooth', 0.04); beep(740, 0.14, 'sawtooth', 0.04, 0.16); },
   tick: () => beep(1200, 0.025, 'square', 0.02),
   refill: (air: number) => { beep(380 + air * 4, 0.06, 'sine', 0.022); beep(300 + air * 4, 0.1, 'triangle', 0.012, 0.05); },
+  // Footsteps: a soft double tap indoors, a gritty regolith crunch outside (alternating pitch so it never machine-guns).
+  step: (outside = false) => { stepFlip = !stepFlip; if (outside) { burst({ d: 0.09, f0: stepFlip ? 1800 : 1400, f1: 700, q: 0.8, v: 0.05 }); sweep(stepFlip ? 120 : 100, 60, 0.07, 'sine', 0.05); } else { burst({ d: 0.05, f0: stepFlip ? 900 : 750, type: 'lowpass', q: 0.6, v: 0.035 }); sweep(stepFlip ? 150 : 130, 80, 0.05, 'sine', 0.035); } },
+  // Airlock: the pump hisses and a tone slides down (depressurise) or up (pressurise, ending in a ready chime).
+  depressurize: (secs = 4) => { sfx.hiss(secs); sweep(420, 90, Math.max(0.5, secs), 'sine', 0.03); for (let i = 0; i < 3; i++) beep(740, 0.1, 'square', 0.02, i * 0.5); },
+  pressurize: (secs = 4) => { sfx.hiss(secs); sweep(90, 420, Math.max(0.5, secs), 'sine', 0.03); bell(1568, 0.6, 0.05, Math.max(0.5, secs)); },
   hum: () => { beep(110, 0.5, 'sine', 0.012); beep(165, 0.5, 'sine', 0.006); },
   cough: () => { beep(140, 0.07, 'sawtooth', 0.04); beep(110, 0.09, 'sawtooth', 0.035, 0.09); beep(95, 0.1, 'sawtooth', 0.03, 0.2); },
   // Radio static: a short burst of filtered noise (generated, no audio file).

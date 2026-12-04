@@ -170,13 +170,13 @@ export class WorldScene extends Phaser.Scene {
       const tray: string[] = JSON.parse(arg?.tray ?? '[]');
       playCooking(this, tray, () => {
         // Step 2d: the tray stays in the player's hands until it is handed through the meal hatch.
-        pickUp(this.held, 'tray'); world.pop(world.player.x, world.player.y - 48, 'CARRY IT TO THE HATCH', '#8cffc6');
+        pickUp(this.held, 'tray'); sfx.pickup(); world.pop(world.player.x, world.player.y - 48, 'CARRY IT TO THE HATCH', '#8cffc6');
         resolve();
       });
     });
     if (r.ok && name === 'clean_panels') { world.clean(); this.lastDust = s.panelDust; }
     if (r.ok && name === 'talk' && arg?.crew) world.crew.react(arg.crew, 'heart');
-    if (r.ok) { ({ plant: sfx.plant, water: sfx.water, harvest: sfx.harvest, clean_panels: sfx.ok } as Record<string, () => void>)[name]?.() ?? sfx.ok(); world.pop(world.player.x, world.player.y - 40, r.msg.length < 24 ? r.msg : '✓', '#8cffc6'); }
+    if (r.ok) { ({ plant: sfx.plant, water: sfx.water, harvest: sfx.harvest, clean_panels: sfx.wipe } as Record<string, () => void>)[name]?.() ?? sfx.ok(); world.pop(world.player.x, world.player.y - 40, r.msg.length < 24 ? r.msg : '✓', '#8cffc6'); }
     else sfx.warn();
     if (!r.ok && name === 'talk' && /intercom chats/.test(r.msg)) noticeCard(r.msg, 'The crew needs rest'); else toast(esc(r.msg), { kind });
     if (r.ok) { const fresh = unlockedCrops(s).filter(c => !open0.includes(c)); if (fresh.length) { sfx.ok(); toast(`🔓 <b>New seeds unlocked: ${fresh.map(c => esc(CROPS[c].name)).join(', ')}.</b> Take a packet from the seed drawer in the storage room.`, { kind: 'good', ms: 6000 }); } if (allCropsUnlocked(s) && open0.length < unlockedCrops(s).length) toast('★ Bonus star earned: <b>Unlock all crops</b>', { kind: 'good', ms: 5000 }); }
@@ -219,7 +219,7 @@ export class WorldScene extends Phaser.Scene {
   podAct() {
     const s = this.state(), why = sleepRefusal(s);
     if (why) { toast(`<b>${why}</b>`, { kind: 'warn' }); sfx.warn(); return; }
-    playAction(this, 'pod_sleep', { stand: podStand(), face: 'right', onDone: () => { void this.sleepFlow(); } });
+    playAction(this, 'pod_sleep', { stand: podStand(), face: 'right', onBeat: () => sfx.pod(), onDone: () => { void this.sleepFlow(); } });
   }
   // Step 17b: the NASA WIKI wall screen and the two game tables. Reach (animated), then the existing wiki modal / a coming-soon card. Opening a source link there marks the bonus (sessionStorage).
   /** Step 29b: lean over the microscope (the existing 'use the screen' reach, no energy), then the round eyepiece viewer opens. */
@@ -265,7 +265,7 @@ export class WorldScene extends Phaser.Scene {
   /** Step 27d: once per Sol, today's caller (rotation in core/quiz.ts) says hello. Declining is free: nothing else happens. */
   dailyCall(s: GameState) {
     if (this.callSol === s.sol) return; const c = callerToday(s, hasBank); if (!c) return;
-    this.callSol = s.sol; toast(esc(callLine(CREW[c].name)), { kind: 'good', ms: 7000 }); sfx.ok();
+    this.callSol = s.sol; toast(esc(callLine(CREW[c].name)), { kind: 'good', ms: 7000 }); sfx.ring();
   }
 
   async doRewind(sol: number) {
@@ -385,7 +385,7 @@ export class WorldScene extends Phaser.Scene {
       onBeat: () => {
         if (iceProblem(s, this.held.item)) return;
         void this.run('ice_chip', { held: this.held.item ?? '' });
-        if (s.flags[ICE_COLLECTED]) { pickUp(this.held, 'ice_sample'); sfx.ok(); const p = this.iceArt!.shards(); sparkle(this, p.x, p.y); world.pop(world.player.x, world.player.y - 48, 'ICE COLLECTED', '#8ceaff'); }
+        if (s.flags[ICE_COLLECTED]) { pickUp(this.held, 'ice_sample'); sfx.ice(); const p = this.iceArt!.shards(); sparkle(this, p.x, p.y); world.pop(world.player.x, world.player.y - 48, 'ICE COLLECTED', '#8ceaff'); }
       },
     });
   }
@@ -398,7 +398,7 @@ export class WorldScene extends Phaser.Scene {
       onBeat: () => {
         if (pourProblem(s, this.held.item)) return;
         void this.run('ice_pour', { held: this.held.item ?? '' });
-        if (s.ep?.phase === 'done') { putDown(this.held, 'ice_sample'); sfx.ok(); sparkle(this, INTAKE_MARKER[0] * T, INTAKE_MARKER[1] * T - 30); world.pop(world.player.x, world.player.y - 48, 'WATER MAKER ON', '#8cffc6'); }
+        if (s.ep?.phase === 'done') { putDown(this.held, 'ice_sample'); sfx.pour(); window.setTimeout(() => sfx.done(), 750); sparkle(this, INTAKE_MARKER[0] * T, INTAKE_MARKER[1] * T - 30); world.pop(world.player.x, world.player.y - 48, 'WATER MAKER ON', '#8cffc6'); }
       },
     });
   }
@@ -410,7 +410,7 @@ export class WorldScene extends Phaser.Scene {
     if (after && !s.ep.panelsStowed) { toast('<b>The panels are already out. Go outside and clean them.</b>', { kind: 'warn' }); sfx.warn(); return; }
     playAction(this, 'panel_lever', {
       stand: leverStand(), face: 'right',
-      onBeat: () => { const was = !!s.ep!.panelsStowed; void this.run('panels'); if (!!s.ep!.panelsStowed !== was) { sfx.ok(); world.pop(world.player.x, world.player.y - 48, s.ep!.panelsStowed ? 'Panels stowed' : 'Panels out', s.ep!.panelsStowed ? '#ffb340' : '#8ceaff'); } },
+      onBeat: () => { const was = !!s.ep!.panelsStowed; void this.run('panels'); if (!!s.ep!.panelsStowed !== was) { sfx.lever(); sfx.servo(1.1); world.pop(world.player.x, world.player.y - 48, s.ep!.panelsStowed ? 'Panels stowed' : 'Panels out', s.ep!.panelsStowed ? '#ffb340' : '#8ceaff'); } },
     });
   }
   // Step 16b: panels left out are dug out and cleaned by hand, outside, with a kneel animation. The Solar Farm panel only shows info.
@@ -436,7 +436,7 @@ export class WorldScene extends Phaser.Scene {
       stand: pumpStand(), face: 'left',
       onBeat: () => {
         void this.run('watering_mode', { mode }); // act() runs synchronously inside run()
-        if (s.wateringMode === mode) { sfx.ok(); world.pop(world.player.x, world.player.y - 48, mode === 'automatic' ? 'Pump ON' : 'Pump OFF', mode === 'automatic' ? '#8ceaff' : '#ffb340'); }
+        if (s.wateringMode === mode) { sfx.lever(); world.pop(world.player.x, world.player.y - 48, mode === 'automatic' ? 'Pump ON' : 'Pump OFF', mode === 'automatic' ? '#8ceaff' : '#ffb340'); }
       },
     });
   }
@@ -450,7 +450,7 @@ export class WorldScene extends Phaser.Scene {
       onBeat: () => {
         end(); if (pumpProblem(s, this.held)) return;
         void this.run('repair_watering', { part: 'spare_part' }); // act() runs synchronously inside run()
-        if (s.ep?.wateringFixed) { putDown(this.held, 'spare_part'); sfx.ok(); sparkle(this, world.player.x - 22, world.player.y - 24); world.pop(world.player.x, world.player.y - 48, 'Pump repaired', '#8cffc6'); }
+        if (s.ep?.wateringFixed) { putDown(this.held, 'spare_part'); sfx.wrench(); sparkle(this, world.player.x - 22, world.player.y - 24); world.pop(world.player.x, world.player.y - 48, 'Pump repaired', '#8cffc6'); }
       },
       onDone: end, onAbort: end,
     });
@@ -474,7 +474,7 @@ export class WorldScene extends Phaser.Scene {
       onBeat: () => {
         end(); if (why()) return;
         void this.run('repair_dish', { part: 'spare_part' }); // act() runs synchronously inside run()
-        if (!isDishBroken(s)) { putDown(this.held, 'spare_part'); sfx.ok(); sparkle(this, world.player.x - 22, world.player.y - 24); world.pop(world.player.x, world.player.y - 48, 'Dish repaired', '#8cffc6'); }
+        if (!isDishBroken(s)) { putDown(this.held, 'spare_part'); sfx.wrench(); sparkle(this, world.player.x - 22, world.player.y - 24); world.pop(world.player.x, world.player.y - 48, 'Dish repaired', '#8cffc6'); }
       },
       onDone: end, onAbort: end,
     });
@@ -492,7 +492,7 @@ export class WorldScene extends Phaser.Scene {
       onBeat: () => {
         end(); if (machineProblem(s, this.held, id)) return;
         void this.run('repair_machine', { machine: id, part: 'spare_part' }); // act() runs synchronously inside run()
-        if (!isBroken(s, id)) { putDown(this.held, 'spare_part'); sfx.ok(); sparkle(this, world.player.x - 22, world.player.y - 24); world.pop(world.player.x, world.player.y - 48, `${MACHINE_NAMES[id]} repaired`, '#8cffc6'); }
+        if (!isBroken(s, id)) { putDown(this.held, 'spare_part'); sfx.wrench(); sparkle(this, world.player.x - 22, world.player.y - 24); world.pop(world.player.x, world.player.y - 48, `${MACHINE_NAMES[id]} repaired`, '#8cffc6'); }
       },
       onDone: end, onAbort: end,
     });
@@ -529,7 +529,7 @@ export class WorldScene extends Phaser.Scene {
   storeCrop(i: number) {
     playAction(this, 'store_crop', {
       stand: binStand(i), face: 'right',
-      onBeat: () => { const was = this.held.crop; if (putDown(this.held, 'harvest').ok) { storageArt?.setOpen(i, true); sfx.ok(); sparkle(this, world.player.x, world.player.y - 34); world.pop(world.player.x, world.player.y - 48, `${was ? CROPS[was].name : 'Crop'} stored`, '#8cffc6'); } },
+      onBeat: () => { const was = this.held.crop; if (putDown(this.held, 'harvest').ok) { storageArt?.setOpen(i, true); sfx.locker(); sparkle(this, world.player.x, world.player.y - 34); world.pop(world.player.x, world.player.y - 48, `${was ? CROPS[was].name : 'Crop'} stored`, '#8cffc6'); } },
       onDone: () => storageArt?.setOpen(i, false),
       onAbort: () => storageArt?.setOpen(i, false),
     });
@@ -539,7 +539,7 @@ export class WorldScene extends Phaser.Scene {
     const h = this.host;
     playAction(this, 'pull_bands', {
       stand: { x: 31 * T, y: 4.8 * T }, face: 'right',
-      onBeat: () => { world.wing.setBands(true); sfx.ok(); sparkle(this, world.player.x + 22, world.player.y - 22); },
+      onBeat: () => { world.wing.setBands(true); sfx.twang(); sparkle(this, world.player.x + 22, world.player.y - 22); },
       onDone: () => { world.wing.setBands(false); if (!UI.blocking() && !this.busy) openGym(h, 'bands'); },
       onAbort: () => world.wing.setBands(false),
     });
@@ -556,7 +556,7 @@ export class WorldScene extends Phaser.Scene {
       stand: rackStand(rack), face: rack.wall === 'west' || !rack.wall ? 'left' : 'right',
       onBeat: () => {
         const r = rule === 'pick_up' ? pickUp(this.held, rack.item, crop) : putDown(this.held, rack.item);
-        if (r.ok) { sfx.ok(); sparkle(this, world.player.x - 22, world.player.y - 28); world.pop(world.player.x, world.player.y - 44, rule === 'pick_up' ? (crop ? `${CROPS[crop].name} seeds` : PROP_NAMES[rack.item]) : 'Put back', '#8cffc6'); }
+        if (r.ok) { rule === 'pick_up' ? sfx.pickup() : sfx.putdown(); sparkle(this, world.player.x - 22, world.player.y - 28); world.pop(world.player.x, world.player.y - 44, rule === 'pick_up' ? (crop ? `${CROPS[crop].name} seeds` : PROP_NAMES[rack.item]) : 'Put back', '#8cffc6'); }
       },
     });
   }
@@ -567,7 +567,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.held.item === 'harvest') { if (id === 'food') this.storeCrop(i); else { toast(`<b>${STORE_ONLY_FOOD_BIN}</b>`, { kind: 'warn' }); sfx.warn(); } return; }
     playAction(this, 'open_bin', {
       stand: binStand(i), face: 'right',
-      onBeat: () => { storageArt?.setOpen(i, true); sfx.ok(); sparkle(this, world.player.x, world.player.y - 34); },
+      onBeat: () => { storageArt?.setOpen(i, true); sfx.locker(); sparkle(this, world.player.x, world.player.y - 34); },
       onDone: () => { if (!UI.blocking() && !this.busy) this.showBinScreen(i, id); else storageArt?.setOpen(i, false); },
       onAbort: () => storageArt?.setOpen(i, false),
     });
@@ -601,18 +601,18 @@ export class WorldScene extends Phaser.Scene {
     const on = s.suitOn, [mx, my] = MARKERS.suit;
     playAction(this, on ? 'suit_off' : 'suit_up', {
       stand: { x: mx * T, y: my * T }, face: 'right',
-      onBeat: () => { void this.run('suit'); sfx.ok(); sparkle(this, world.player.x, world.player.y - 20); },
+      onBeat: () => { void this.run('suit'); sfx.suit(); sparkle(this, world.player.x, world.player.y - 20); },
     });
   }
   // Step 2d: the Episode 1 meal hatch. With a prepared tray, the serve animation is the ONLY way the crew gets fed.
   hatchAct() {
     const s = this.state(); if (!s.flags.tray_ready) { openKitchen(this.host); return; }
     if (this.held.item && this.held.item !== 'tray') { toast('Put your item down first.', { kind: 'warn' }); sfx.warn(); return; }
-    if (!this.held.item) pickUp(this.held, 'tray');
+    if (!this.held.item) { pickUp(this.held, 'tray'); sfx.pickup(); }
     const wasHungry = CREW_IDS.filter(id => s.crew[id].hunger >= CREW_LIFE.PECKISH_AT);
     playAction(this, 'serve_tray', {
       stand: { x: 11.5 * T, y: 11.7 * T }, face: 'right',
-      onBeat: () => { putDown(this.held, 'tray'); void this.run('serve_tray').then(() => { for (const id of wasHungry) if (s.crew[id].hunger === 0) world.crew.react(id, 'heart'); }); },
+      onBeat: () => { putDown(this.held, 'tray'); sfx.putdown(); void this.run('serve_tray').then(() => { for (const id of wasHungry) if (s.crew[id].hunger === 0) world.crew.react(id, 'heart'); }); },
     });
   }
   // Serving a meal is done by hand: the explorer lifts the tray to the hatch, then the crew react.
@@ -724,7 +724,7 @@ export class WorldScene extends Phaser.Scene {
     if (k === 'hatch') return !s.flags.quarantine_over; if (['kitchen', 'suit', 'bands', 'bike', 'rower', 'lab', 'bath', ...PROP_RACKS.map(r => r.zone)].includes(k)) return !!s.ep; return true;
   }
   meterGlows: Record<string, Phaser.GameObjects.Rectangle> = {};
-  curLabel = ''; refillT = 0; wasRefilling = false; tankGlow?: Phaser.GameObjects.Arc; coughT = 600; coughLeft = 0; warned: FailureId[] = []; roomLabels?: Phaser.GameObjects.Text[];
+  curLabel = ''; stepT = 0; refillT = 0; wasRefilling = false; tankGlow?: Phaser.GameObjects.Arc; coughT = 600; coughLeft = 0; warned: FailureId[] = []; roomLabels?: Phaser.GameObjects.Text[];
   promptLabel(z: string) { return z === 'farm' && this.held.item === 'seed_packet' && this.held.crop ? `Plant ${CROPS[this.held.crop].name} · −${ACTION_ENERGY.plant}⚡` : (ZONES[z]?.label ?? 'Mars Truck'); }
   setPrompt(z: string | null) {
     const act = $('#act') as HTMLButtonElement;
@@ -795,10 +795,11 @@ export class WorldScene extends Phaser.Scene {
       { const prev = this.airlock.phase, where = this.airWhere(p.x, p.y), suited = s.ep ? s.suitOn : true;
         const ev = this.inTruck ? [] : stepAirlock(this.airlock, dt, where, !(this.sess && lockedIn(s)));
         if ((prev === 'habitat' || prev === 'mars') && this.airlock.phase !== prev) { this.moveTarget = null; this.movePath = []; this.autoActZone = null; sfx.door(); } // a cycle starts: the door slides shut behind you
-        if (prev === 'inner_closing' && this.airlock.phase === 'depressurising' || prev === 'outer_closing' && this.airlock.phase === 'pressurising') { sfx.door(); sfx.hiss(AIRLOCK.DEPRESS_S - 0.5); }
+        if (prev === 'inner_closing' && this.airlock.phase === 'depressurising') { sfx.door(); sfx.depressurize(AIRLOCK.DEPRESS_S - 0.5); }
+        if (prev === 'outer_closing' && this.airlock.phase === 'pressurising') { sfx.door(); sfx.pressurize(AIRLOCK.DEPRESS_S - 0.5); }
         for (const e of ev) {
           if (e === 'outer_opened') sfx.door();
-          if (e === 'inner_opened') { sfx.door(); sfx.ok(); }
+          if (e === 'inner_opened') { sfx.door(); sfx.ding(); }
         }
         if (prev === 'depressurising' && this.airlock.phase === 'outer_opening' && !suited && where === 'chamber') { this.gustT = AIRLOCK.GUST_S + AIRLOCK.DOOR_S * 0.6; sfx.warn(); if (!prefersReducedMotion()) this.cameras.main.shake(450, 0.006); } // the door bursts open: no suit means the thin air throws you out
         s.airExposed = where === 'chamber' && airExposedAt(this.airlock);
@@ -816,7 +817,7 @@ export class WorldScene extends Phaser.Scene {
       if (s.ep) { // Step 7b: sustained critical states fail, warnings flash amber and Reyes speaks once
         const chk = evaluateFailures(s, dt * HOURS_PER_SEC);
         if (chk.failure) { void this.failure(chk.failure); return; }
-        for (const w of newWarnings(this.warned, chk.warnings)) { warnFlash(this.warnTargets(w, s)); const line = WARNING_LINES[w]; if (line) { toast(`<b>Capt. Reyes (intercom):</b> “${line}”`, { kind: 'warn', ms: 5000 }); sfx.warn(); } }
+        for (const w of newWarnings(this.warned, chk.warnings)) { warnFlash(this.warnTargets(w, s)); const line = WARNING_LINES[w]; if (line) { toast(`<b>Capt. Reyes (intercom):</b> “${line}”`, { kind: 'warn', ms: 5000 }); sfx.ring(); window.setTimeout(() => sfx.warn(), 700); } }
         this.warned = chk.warnings;
       }
       if (s.pending && !this.busy) { void this.afterAction(); return; }
@@ -825,7 +826,9 @@ export class WorldScene extends Phaser.Scene {
       if (s.failed) { void this.failFlow(); return; }
     }
     stepAction(this, Math.min(dtms, 100)); // arrival, poses, beat, unlock (runs even while a panel is open, so it can never stay locked)
-    const moving = Math.hypot(dx, dy) > 0.1, step = moving ? [1, 0, 2, 0][Math.floor(this.anim) % 4] : 0;
+    const moving = Math.hypot(dx, dy) > 0.1;
+    if (moving && !this.inTruck && !this.action.locked && this.gustT <= 0) { this.stepT -= dtms; if (this.stepT <= 0) { this.stepT = s.outside ? 330 : 280; sfx.step(s.outside); } } else this.stepT = 0; // footsteps: soft taps indoors, a gritty crunch on Mars
+    const step = moving ? [1, 0, 2, 0][Math.floor(this.anim) % 4] : 0;
     const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T), ins = this.inTruck || !!(world.inside[ty] && world.inside[ty][tx]); // Step 28h: the truck is a sealed cab, so the driver counts as inside (no suit needed, no suit hint)
     if (s.outside === ins) { s.outside = !ins; if (s.outside) { toast('<b>Outside!</b> Watch your meters.', { kind: 'warn' }); sfx.warn(); } else if (s.suitOn && !this.inTruck) { toast('<b>Inside.</b> Suit refilling.', { kind: 'good' }); sfx.ok(); } refreshHud(s); }
     music.location(s.outside ? 'outdoor' : 'indoor');

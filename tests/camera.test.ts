@@ -12,11 +12,11 @@ describe('camera zoom', () => {
     expect(cameraZoom(768, 1024, true)).toBe(1.25);
     expect(cameraZoom(1024, 768, true)).toBe(0.75);
   });
-  it('desktop is zoomed out by 50%: 2 -> 1 at 1280x800, 2.5 -> 1.25 at 1920x1080', () => {
-    expect(cameraZoom(900, 600)).toBe(0.75);
-    expect(isDesktopView(1280, 800)).toBe(true); expect(cameraZoom(1280, 800)).toBe(1); expect(cameraZoom(1920, 1080)).toBe(1.25);
+  it('desktop is zoomed out by 50% then in by 15%: 1.15 at 1280x800, 1.45 at 1920x1080', () => {
+    expect(cameraZoom(900, 600)).toBe(0.85);
+    expect(isDesktopView(1280, 800)).toBe(true); expect(cameraZoom(1280, 800)).toBe(1.15); expect(cameraZoom(1920, 1080)).toBe(1.45);
   });
-  it('always stays on a 0.25 step and at least 0.75 on desktop', () => {
-    for (const [w, h] of [[900, 600], [1024, 768], [1366, 768], [1440, 900], [2560, 1440], [3840, 2160]]) { const z = cameraZoom(w, h); expect(z).toBeGreaterThanOrEqual(0.75); expect(z * 4).toBe(Math.round(z * 4)); }
+  it('always stays on a 0.05 step and at least 0.75 on desktop', () => {
+    for (const [w, h] of [[900, 600], [1024, 768], [1366, 768], [1440, 900], [2560, 1440], [3840, 2160]]) { const z = cameraZoom(w, h); expect(z).toBeGreaterThanOrEqual(0.75); expect(Math.abs(z * 20 - Math.round(z * 20))).toBeLessThan(1e-9); }
   });
 });

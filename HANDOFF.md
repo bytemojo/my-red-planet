@@ -1,5 +1,14 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-04): supplied update archive applied
+**Status: update applied and verified. `npm run check` passes (59 test files, 739 passed, 1 skipped, type-check and production build); local browser zoom smoke passes.**
+- Replaced the bundled music tracks with the supplied compressed 128 kbps versions and retained the current `mrp-v12` service-worker cache.
+- Applied desktop 15% closer gameplay zoom, camera tests, SFX re-wiring, footsteps, airlock pressure sounds, intercom rings, kitchen steam/ding sounds, and one global button click sound.
+- The supplied patch had to be ported manually because it targeted an earlier Git baseline; already-present mobile zoom and music crossfade work was preserved.
+- Browser smoke at 1024×768 confirmed coarse-pointer tablet mode and a `0.75` camera zoom.
+- **Untested:** human listening for the new SFX/music mix and physical-device zoom/phone feel.
+- **Next:** continue the remaining handoff queue unless the owner requests deployment or more polish.
+
 ## Latest session (2026-12-03): pause-menu Holiday Mode and production deploy
 **Status: `npm run check` passes (58 test files, 734 passed, 1 skipped, type-check and production build). Vercel production deployment is READY.**
 - Restored the December-only Holiday Mode toggle directly below Resume Mission in the pause menu. It uses the shared switch and updates its ON/OFF label and accessibility state immediately.
