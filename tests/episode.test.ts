@@ -8,6 +8,7 @@ import { evaluateFailures, tankLevel } from '../src/core/failure';
 import type { GameState } from '../src/core/types';
 import { ACTION_DEFS, buildTimeline } from '../src/core/actions';
 import { ALERT_DRAIN, ALERT_SCRIPT, scriptedAlert } from '../src/story/alert';
+import { ringShouldShow } from '../src/ui/episode';
 
 const story = (sess: Session, picks: Record<string, string> = {}) => {
   const s = sess.state; let n = 0;
@@ -24,6 +25,13 @@ const quick = () => newSession(7, { mode: 'storm', quick: true });
 const toStormCall = (s: GameState) => { while (!s.pending) advance(s, 0.25); if (s.pending.id === 'dish_decision') { resolve(s, 'comms'); poll(s); } while (!s.pending) advance(s, 0.25); };
 
 describe('Episode 1 opening', () => {
+  it('shows the Reyes call only outside blocking overlays and never repeats behind dialogue', () => {
+    const s = newSession(1, { mode: 'storm' }).state;
+    expect(ringShouldShow(s, false)).toBe(true);
+    expect(ringShouldShow(s, true)).toBe(false);
+    s.ep!.call = 'answered';
+    expect(ringShouldShow(s, false)).toBe(false);
+  });
   it('starts on Sol 1 at half power with the intercom ringing and seedlings in the beds', () => {
     const s = newSession(1, { mode: 'storm' }).state;
     expect(s.ep?.phase).toBe('call'); expect(s.ep?.call).toBe('ringing');

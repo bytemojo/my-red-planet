@@ -1,5 +1,13 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-05): fixed Reyes call overlay loop
+**Status: fixed and tested. `npm run check` passes (69 test files, 842 passed, 1 skipped, type-check and production build).**
+- The Captain Reyes ringing intercom indicator now hides whenever a dialogue or any other blocking overlay is open, instead of remaining on top of the screen.
+- Added a focused regression test for ringing state versus answered state and blocking overlays.
+- Browser smoke confirmed that the existing storm call dialogue hides the ring indicator and that no ring remains in front of the dialogue.
+- **Untested:** a real first-run phone test of the complete Captain Reyes answer flow.
+- **Next:** commit and push this fix, then verify the live Vercel deployment.
+
 ## Latest continuation (2026-12-05): chunks 3b–5 selectively merged
 **Status: supplied terrain, truck, research, and perk features are integrated. `npm run check` passes (69 test files, 841 passed, 1 skipped, type-check and production build).**
 - Ported the larger outdoor terrain, rocky hill ring, cave depth, exploration warning, and distant-hill haze from the earlier archives without replacing the current game baseline.

@@ -85,9 +85,12 @@ export function showOpeningCard(): Promise<void> {
 // ---------- the ringing intercom ----------
 const RING_MAX_MS = 5 * 60 * 1000;
 let ringStart = 0, ringTimer = 0;
+export function ringShouldShow(s: GameState, blocking: boolean): boolean {
+  return !!s.ep && s.ep.call === 'ringing' && s.ep.phase === 'call' && !blocking;
+}
 export function ringUpdate(s: GameState) {
   const box = $('#ring'); if (!box) return;
-  const ringing = !!s.ep && s.ep.call === 'ringing' && s.ep.phase === 'call' && !UI.stack.includes('opening'); // not while the backstory is up
+  const ringing = ringShouldShow(s, UI.blocking()); // never cover dialogue or panels
   if (!ringing) { box.hidden = true; if (ringTimer) { clearInterval(ringTimer); ringTimer = 0; } ringStart = 0; return; }
   if (box.hidden) {
     box.hidden = false; ringStart = performance.now(); box.classList.remove('quiet');
