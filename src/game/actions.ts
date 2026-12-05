@@ -15,6 +15,7 @@
 // Held props: scene.held (src/core/inventory.ts) holds at most one prop; drawPlayer() shows it in the hand.
 import Phaser from 'phaser';
 import { ACTION_DEFS, applyActionBeat, canStartAction, type ActionId } from '../core/actions';
+import { taskTimeFor } from '../core/perks';
 import { ACTION_TILT, actFrameName, carryFrameName, harvestFrameName, type ActionPoseName } from './pixelart';
 import { FRAME_HANDS, PLAYER_ACT, PROP_GRIPS, PX, frameName, skinKey } from './sprites';
 import { prefersReducedMotion } from './effects';
@@ -34,6 +35,7 @@ export function playAction(scene: WorldScene, id: ActionId, opts: PlayOpts): boo
   if (scene.action.locked || scene.acting || scene.busy) return false;
   const can = canStartAction(s, def);
   if (!can.ok) { toast(can.msg, { kind: 'warn' }); sfx.warn(); return false; }
+  scene.action.speed = taskTimeFor(s);
   const started = scene.action.start(def, {
     onBeat: () => {
       const r = applyActionBeat(s, def); // the core change happens HERE and nowhere earlier

@@ -14,12 +14,16 @@ import { WING_BLOCKS, buildWing } from './wing';
 import { STORAGE, STORAGE_BLOCKS, STORAGE_WALL_Y, buildStorage } from './storage';
 import { buildDayNight } from './daynight';
 import { SOLAR_PANEL_ORIGINS } from './solar-panel-layout';
-import { T, W, H, KITCHEN, CRATERS, buildLayout } from './layout';
+import { T, W, H, KITCHEN, ALL_CRATERS, buildLayout } from './layout';
 import { DUST_PUFFS, craterOps, dustPuff, groundTileOps, rockShadowOps, type Op } from './ground';
+import { hillBase, hillOps, rockOps } from './hills';
+import { FOG_COLOR, fogAlpha, hillDistance } from './fog';
+import { buildResearchSpots } from './research-spots';
+import { buildGlints } from './glints';
 import { cropStateFor } from './pixelart';
 import { buildHolidayWorld } from './holiday-world';
 import { buildHolidayDecor } from './holiday-decor';
-import { bakeStatic } from './bake';
+import { bakeStatic, bakeStaticTiled } from './bake';
 export { T, W, H };
 export const world: any = { ready: false };
 export function buildWorld(scene: any, ctx: any) {
@@ -30,16 +34,15 @@ const { clamp } = ctx; const S = ctx.S;
 
  /* ground */
  const gg=scene.add.graphics().setDepth(0);
- const GR=[0xb4532d,0xa94b2a,0xbb5a33,0x9f4527];
- const replay=(ops:Op[])=>ops.forEach(o=>{if(o.a<=0)return;if(o.k==='rect'){gg.fillStyle(o.c,o.a);gg.fillRect(o.x,o.y,o.w,o.h)}else if(o.k==='ell'){gg.fillStyle(o.c,o.a);gg.fillEllipse(o.x,o.y,o.w,o.h)}else{gg.lineStyle(o.lw,o.c,o.a);gg.lineBetween(o.x1,o.y1,o.x2,o.y2)}});
+ const replay=(ops:Op[],g=gg)=>ops.forEach(o=>{if(o.a<=0)return;if(o.k==='poly'){const pts=[];for(let i=0;i<o.pts.length;i+=2)pts.push({x:o.pts[i],y:o.pts[i+1]});g.fillStyle(o.c,o.a);g.fillPoints(pts,true)}else if(o.k==='rect'){g.fillStyle(o.c,o.a);g.fillRect(o.x,o.y,o.w,o.h)}else if(o.k==='ell'){g.fillStyle(o.c,o.a);g.fillEllipse(o.x,o.y,o.w,o.h)}else{g.lineStyle(o.lw,o.c,o.a);g.lineBetween(o.x1,o.y1,o.x2,o.y2)}});
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const px=x*T,py=y*T;
   if(inside[y][x]){const cor=(x===15||x===16||y===10||y===11);let c=cor?0x2a4067:0x1c2c4a;
    if(!cor){if(x>=30&&y<=8)c=0x262a40;else if(x>=30&&x<=34&&y>=13)c=0x233a4c;else if(x>=36&&y>=13)c=0x22424a;else if(x<=14&&y<=9)c=0x1e3a36;else if(x>=18&&y<=9)c=0x1b3157;else if(x<=13&&y>=12)c=0x2e2a44;else c=0x1d2a52}
    gg.fillStyle(c,1);gg.fillRect(px,py,T,T);gg.lineStyle(1,0x000000,.28);gg.strokeRect(px+.5,py+.5,T-1,T-1);
    gg.fillStyle(0x4a6a9a,.5);[[3,3],[T-4,3],[3,T-4],[T-4,T-4]].forEach(([a,b])=>gg.fillRect(px+a,py+b,2,2));
    if(((x+y)&1)===0){gg.fillStyle(0xffffff,.03);gg.fillRect(px,py,T,T)}
-  }else if(kind[y][x]!=='ridge'){replay(groundTileOps(x,y,terrain[y][x],x>=3&&x<=42&&y>=18&&y<=29))}else{gg.fillStyle(GR[(x+y)&3],1);gg.fillRect(px,py,T,T)}}
- CRATERS.forEach(([cx,cy,r])=>replay(craterOps(cx,cy,r)));
+  }else if(kind[y][x]!=='ridge'){replay(groundTileOps(x,y,terrain[y][x],x>=3&&x<=42&&y>=18&&y<=29))}else{gg.fillStyle(hillBase(x,y),1);gg.fillRect(px,py,T,T)}}
+ ALL_CRATERS.forEach(([cx,cy,r])=>replay(craterOps(cx,cy,r)));
  rocks.forEach(([x,y,w])=>replay(rockShadowOps(x,y,w)));
  // solar pad + lanes
  gg.fillStyle(0x7c3a24,.55);gg.fillRect(9*T,21*T,21*T,7*T);gg.lineStyle(2,0xe2b93b,.35);gg.strokeRect(9*T+1,21*T+1,21*T-2,7*T-2);
@@ -55,19 +58,26 @@ const { clamp } = ctx; const S = ctx.S;
  // ground shadows
  const shade=(x,y,w,h)=>{gg.fillStyle(0,.28);gg.fillRect(x+3,y+h-4,w,9)};
  farmBeds.forEach(([x,y])=>shade(x*T,y*T,2*T,2*T));shade(19*T,3*T,3*T,2*T);shade(24*T,3*T,3*T,2*T);shade(20*T,16*T,6*T,T);shade(15*T,3*T,2*T,T);panelsPos.forEach(([x,y])=>shade(x*T,y*T,3*T,2*T));shade(33*T,21*T,3*T,2*T);shade(31*T,8*T,2*T,2*T);
- bakeStatic(scene,gg); // the whole ground in one texture instead of thousands of redrawn tiles
+ bakeStaticTiled(scene,gg,1024,1); // the whole ground as a grid of textures (the map is wider than one texture) instead of thousands of redrawn tiles
 
  /* walls and ridge (row graphics for depth sorting) */
  const rows=Array.from({length:H},(_,y)=>scene.add.graphics().setDepth((y+1)*T));
+ const isMass=(x,y)=>x<0||y<0||x>=W||y>=H||kind[y][x]==='ridge';
  const HG=14;const isW=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&(kind[y][x]==='wall'||kind[y][x]==='glass');
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=kind[y][x];if(k!=='wall'&&k!=='glass'&&k!=='ridge')continue;const g=rows[y],px=x*T,py=y*T;
-  if(k==='ridge'){const h=18;g.fillStyle(0x5a2a1b,1);g.fillRect(px,py+T-h,T,h);g.fillStyle(0x8a4228,1);g.fillRect(px,py-h,T,T);g.fillStyle(0xb5603a,.6);g.fillRect(px+4+((x*7)%12),py-h+4+((y*5)%14),8,4);g.fillStyle(0x3a1a10,.5);g.fillRect(px+2,py-h+T-6,T-4,3);continue}
+  if(k==='ridge'){replay(hillOps(x,y,isMass),g);continue}
   if(k==='wall'){g.fillStyle(0x2a3a5e,1);g.fillRect(px,py+T-HG,T,HG);g.fillStyle(0x39d9ff,.9);g.fillRect(px+4,py+T-HG+5,T-8,2);g.fillStyle(0x93a8cc,1);g.fillRect(px,py-HG,T,T);g.lineStyle(1,0xe3ecff,.5);if(!isW(x,y-1))g.lineBetween(px,py-HG+.5,px+T,py-HG+.5);g.lineStyle(1,0x31476e,.8);if(!isW(x-1,y))g.lineBetween(px+.5,py-HG,px+.5,py+T-HG);if(!isW(x+1,y))g.lineBetween(px+T-.5,py-HG,px+T-.5,py+T-HG)}
   else{g.fillStyle(0x39d9ff,.28);g.fillRect(px,py+T-HG-8,T,HG+8);g.fillStyle(0xffffff,.35);g.fillRect(px+5,py+T-HG-6,2,HG+4);g.fillRect(px+13,py+T-HG-6,1,HG+4);g.fillStyle(0x6f8fb8,.55);g.fillRect(px,py-HG,T,6);g.fillStyle(0x6f8fb8,.7);g.fillRect(px,py+T-4,T,4)}}
  // rocks
- rocks.forEach(([x,y,w,r])=>{const g=rows[y],px=x*T,py=y*T,pw=w*T;g.fillStyle(0x4a2216,1);g.fillRect(px+2,py+T-14,pw-4,14);g.fillStyle(0x7a3c26,1);g.fillRect(px+3,py-8,pw-6,T-4);g.fillStyle(0xa8573a,1);g.fillRect(px+8,py-8,pw-18,8);g.fillStyle(0xd08460,.5);g.fillRect(px+10,py-6,8+r*6,3)});
+ rocks.forEach(([x,y,w,r])=>replay(rockOps(x,y,w,r),rows[y]));
  // batch 3: each row is finished here and never redrawn, so bake it (empty rows are just removed)
- rows.forEach(g=>g.commandBuffer.length?bakeStatic(scene,g):g.destroy());
+ rows.forEach(g=>g.commandBuffer.length?bakeStaticTiled(scene,g):g.destroy());
+ // A soft haze over hills well away from open ground makes the far side read as unexplored.
+ { const dist=hillDistance((x,y)=>kind[y]?.[x]==='ridge',W,H);const fg=scene.add.graphics().setDepth(8000);world.fog=fg;const C=8,N=T/C,dAt=(x,y)=>dist[Math.max(0,Math.min(H-1,y))][Math.max(0,Math.min(W-1,x))];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(dist[y][x]<2)continue;
+   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const fx=x+(i+.5)/N-.5,fy=y+(j+.5)/N-.5,x0=Math.floor(fx),y0=Math.floor(fy),u=fx-x0,v=fy-y0;
+    const dv=(dAt(x0,y0)*(1-u)+dAt(x0+1,y0)*u)*(1-v)+(dAt(x0,y0+1)*(1-u)+dAt(x0+1,y0+1)*u)*v,a=fogAlpha(dv);if(a<.01)continue;fg.fillStyle(FOG_COLOR,a);fg.fillRect(x*T+i*C,y*T+j*C,C,C)}}
+  bakeStaticTiled(scene,fg)}
 
  /* object builder */
  const obj=(bottom)=>scene.add.graphics().setDepth(bottom);
@@ -222,6 +232,7 @@ const { clamp } = ctx; const S = ctx.S;
  {const g=obj(18*T);box(g,31*T,16*T,2*T,2*T,18,0xaebbd3,0x3d4f75);g.fillStyle(0x39d9ff,.6);g.fillCircle(32*T,16*T-10,10);bld.recycler=[bakeStatic(scene,g),label('WATER RECYCLER',32*T,18.6*T,'#bfe8ff',10)]}
  {const g=obj(18*T);box(g,36*T,16*T,3*T,2*T,22,0x5d6f8f,0x2a3550);g.fillStyle(0x0a1a33,1);g.fillRect(36*T+34,16*T-22+14,28,30);bld.shelter=[bakeStatic(scene,g),label('RADIATION SHELTER',37.5*T,18.6*T,'#d9c0ff',10)]}
  world.truckArt=buildTruck(scene); // Step 28g: the truck is parked on the truck bay pad (placement + driving come in 28h)
+ world.glints=buildGlints(scene,buildResearchSpots({inside,blocked,kind,terrain})); // chunk 4: research glints
  const caveObjs=[];world.caveArt=buildCave(scene);caveObjs.push(label('CANDIDATE CAVE',39.5*T,23.4*T,'#ffd79a',10)); // Step 28e: the cave art is ALWAYS visible (game/cave.ts); only the label waits for the unlock
  world.sync=()=>{const st=ctx.state();if(!st)return;world.setSuit(!!st.suitOn&&!st.outside);world.stow(!!(st.ep&&st.ep.panelsStowed));roverObjs.forEach(o=>o.setVisible(st.buildings.includes('rover_bay')));for(const k of Object.keys(bld))bld[k].forEach(o=>o.setVisible(st.buildings.includes(k)));caveObjs.forEach(o=>o.setVisible(!!st.flags.cave_unlocked));world.setQuarantine(!!st.flags.quarantine_over)};
  // suit rack on the hallway wall, on the way to the airlock

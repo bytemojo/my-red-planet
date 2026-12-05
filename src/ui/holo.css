@@ -1043,3 +1043,18 @@ html[data-reduce="1"] .epm{transition:none}
   .pause-panel .holo-btn svg{width:15px;height:15px}
   .pause-mastery{margin:0}.pause-mastery-icon{width:16px;height:16px}.pause-mastery-copy b{font-size:11px}.pause-mastery-copy small{font-size:11px}
 }
+
+/* Research rank and the next earned perk. Keep it out of the way of prompts and overlays. */
+.xp-chip{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:9;transform:translateX(-50%);width:min(250px,calc(100% - 28px));padding:8px 11px;border:1px solid rgba(57,217,255,.62);border-radius:4px;background:rgba(3,12,27,.88);color:var(--ice);box-shadow:0 0 16px rgba(57,217,255,.2);pointer-events:none;font-family:var(--font-body);font-size:12px}
+.xp-chip[hidden],#act:not([hidden])~#xp-chip{display:none}
+.xp-top,.xp-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.xp-top{font-family:var(--font-display);font-size:10px;letter-spacing:.1em}
+.xp-top span{color:var(--cyan)}
+.xp-top strong{color:var(--amber);font-size:11px;text-align:right}
+.xp-progress{height:5px;margin:6px 0;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}
+.xp-progress i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--cyan),#8af5ff);transition:width .25s ease}
+.xp-bottom{font-size:11px;color:#d4e5ef}
+.xp-bottom small{color:#9fc6dc;text-align:right}
+.xp-chip.max .xp-progress i{background:linear-gradient(90deg,var(--amber),#ffe89a)}
+@media(prefers-reduced-motion:reduce){.xp-progress i{transition:none}}
+html[data-reduce="1"] .xp-progress i{transition:none}

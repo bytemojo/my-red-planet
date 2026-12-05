@@ -10,6 +10,8 @@ import { TRUCK, truckBarText } from '../core/truck';
 import { objective, objectiveTasks } from '../core/episode';
 import { tankLevel } from '../core/failure';
 import { pumpUsable, waterMeLabel } from '../core/watering';
+import { RESEARCH_ENERGY, getXp, nextRank, rankFor } from '../core/research';
+import { nextPerk, xpProgress } from '../core/perks';
 import { refreshEpHud, ringUpdate } from './episode';
 import { objectivesView } from '../story/objectives';
 import { ACTION_ENERGY, EP } from '../core/constants';
@@ -83,6 +85,7 @@ export function promptInfo(s: GameState, zone: string, held: Hands, label: strin
     if (!held.item && readyBeds(s).length) return P('GROW BED', 'Harvest the ripe crop', E.harvest, 'Ripe crops add to your food.');
     return P('GROW BEDS', 'Check the plants', null, 'See what is growing and what is thirsty.');
   }
+  if (zone === 'glint') { const xp = getXp(s), n = nextRank(xp); return P('RESEARCH SPOT', 'Collect a sample', RESEARCH_ENERGY, `Earn XP. ${rankFor(xp).name}, ${xp} XP${n ? `, ${n.need} to ${n.rank.name}` : ''}. Sparkles again each Sol.`); }
   if (zone === 'truck') return s.flags.in_truck ? P('MARS TRUCK', 'Get out of the truck', null, 'Arrows or the joystick drive it. Parked, it recharges in the sun.') : P('MARS TRUCK', 'Climb in and drive', null, 'A full battery drives for 2 minutes.');
   if (zone === 'pod') return P('SLEEP POD', 'Sleep until morning', 0, s.hour < 22 ? 'Full energy. Crops grow overnight.' : 'Late night: less rest.');
   if (zone === 'lever' && s.ep?.phase === 'after') return s.ep.panelsStowed ? P('PANEL LEVER', 'Put the panels out', E.panels, 'Safe from the dust: power comes back.') : P('PANEL LEVER', 'Panels already out', null, 'Go outside and clean them.');
@@ -142,7 +145,7 @@ export function refreshHud(s: GameState) {
   if (s.outside) { setBar($('#rad-m'), s.rad, levelClass(s.rad)); setText($('#rad-v'), String(Math.round(s.rad))); }
   setBar($('#en-m'), s.energy, levelClass(s.energy)); setText($('#en-v'), String(Math.round(s.energy)));
 
-  refreshEpHud(s); ringUpdate(s);
+  refreshEpHud(s); ringUpdate(s); refreshXpChip(s);
   if (s.ep) { // Episode 1: the objective comes from the episode rules
     const o = objective(s);
     setText($('.obj-title'), o.title); setText($('#obj-count'), `Sol ${s.sol}`);
@@ -158,6 +161,26 @@ export function refreshHud(s: GameState) {
   $('#chips').classList.remove('task-list');
   setHtml('#chips', chips.map(([ic, n, ok]) => `<span class="sys ${ok ? 'ok' : ''}"><i></i>${ICON[ic]}${n}</span>`).join(''));
   if (setHtml('#obj-hint', `${ICON.bulb}<span>${s.campaignComplete ? 'Keep every system healthy. Nothing is ever free.' : st.objective}</span>${learnButton(st.learnId)}`)) bindLearning($('#obj-hint'));
+}
+
+let xpBlocked = false;
+export const setXpBlocked = (blocked: boolean) => {
+  xpBlocked = blocked;
+  const chip = document.getElementById('xp-chip');
+  if (chip && chip.hidden !== blocked) chip.hidden = blocked;
+};
+function refreshXpChip(s: GameState) {
+  const chip = document.getElementById('xp-chip'); if (!chip) return;
+  chip.hidden = xpBlocked;
+  const progress = xpProgress(getXp(s));
+  setText($('#xp-rank'), `RANK ${progress.rankNo}`);
+  setText($('#xp-name'), progress.rankName.replace('Space ', ''));
+  const fill = $('#xp-fill'), width = `${progress.pct}%`;
+  if (fill.style.width !== width) fill.style.width = width;
+  setText($('#xp-num'), progress.max ? `${progress.xp} XP · MAX` : `${progress.into} / ${progress.span} XP`);
+  const next = nextPerk(progress.xp), label = next ? `${progress.label} Next unlock: ${next.perk.name}.` : progress.label;
+  setText($('#xp-next'), next ? `Next: ${next.perk.name} · ${next.need} XP` : 'Top rank reached');
+  chip.setAttribute('aria-label', label); chip.title = label; chip.classList.toggle('max', progress.max);
 }
 
 /** Step 28h: the truck energy bar, shown only while the explorer sits in the cab. Cheap to call every frame. */

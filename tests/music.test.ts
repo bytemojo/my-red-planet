@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { fadeCurve, pickTrack } from '../src/core/music';
 describe('music track choice', () => {
-  it('December plays the holiday song everywhere, menu and gameplay, indoors and out', () => {
-    for (const mode of ['menu', 'game'] as const) for (const loc of ['indoor', 'outdoor'] as const) expect(pickTrack(mode, loc, true)).toBe('holiday');
+  it('menu: December plays the holiday song (Holiday Mode or not); other months the indoor song', () => {
+    expect(pickTrack('menu', 'indoor', true, false)).toBe('holiday');
+    expect(pickTrack('menu', 'outdoor', true, true)).toBe('holiday');
+    expect(pickTrack('menu', 'outdoor', false, false)).toBe('indoor');
   });
-  it('other months: menu and indoors use the indoor song, outside uses the outdoor song', () => {
-    expect(pickTrack('menu', 'outdoor', false)).toBe('indoor');
-    expect(pickTrack('game', 'indoor', false)).toBe('indoor');
-    expect(pickTrack('game', 'outdoor', false)).toBe('outdoor');
+  it('gameplay with Holiday Mode ON: holiday song indoors and out', () => {
+    expect(pickTrack('game', 'indoor', true, true)).toBe('holiday');
+    expect(pickTrack('game', 'outdoor', true, true)).toBe('holiday');
   });
-  it('no music when no mode is set', () => { expect(pickTrack(null, 'indoor', true)).toBeNull(); });
+  it('gameplay with Holiday Mode OFF (even in December): indoor inside, outdoor outside', () => {
+    expect(pickTrack('game', 'indoor', true, false)).toBe('indoor');
+    expect(pickTrack('game', 'outdoor', true, false)).toBe('outdoor');
+    expect(pickTrack('game', 'outdoor', false, false)).toBe('outdoor');
+  });
+  it('no music when no mode is set', () => { expect(pickTrack(null, 'indoor', true, true)).toBeNull(); });
 });
 describe('fade curve', () => {
   it('runs from start to end without overshoot', () => {

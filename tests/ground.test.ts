@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { H, MAP_EDGE, T, W, buildLayout } from '../src/game/layout';
 import { CRATERS } from '../src/game/layout';
+import { ALL_CRATERS } from '../src/game/layout';
 import { DUST_PUFFS, REGOLITH, TRACKS, craterOps, dustPuff, groundTileOps, hash, patch, regolithAt, rockShadowOps } from '../src/game/ground';
 
 const L = buildLayout();
@@ -16,7 +17,7 @@ describe('Step 28b: outdoor ground art (pure)', () => {
       expect(ops.length).toBeGreaterThan(0); expect(ops.length).toBeLessThan(40);
       for (const o of ops) {
         expect(o.a).toBeGreaterThanOrEqual(0); expect(o.a).toBeLessThanOrEqual(1);
-        const nums = o.k === 'line' ? [o.x1, o.y1, o.x2, o.y2] : [o.x, o.y, o.w, o.h];
+        const nums = o.k === 'line' ? [o.x1, o.y1, o.x2, o.y2] : o.k === 'poly' ? o.pts : [o.x, o.y, o.w, o.h];
         nums.forEach(n => expect(Number.isFinite(n)).toBe(true));
         if (o.k === 'rect') { expect(o.x).toBeGreaterThanOrEqual(x * T - 1); expect(o.x + o.w).toBeLessThanOrEqual((x + 1) * T + 1); expect(o.y).toBeGreaterThanOrEqual(y * T - 1); expect(o.y + o.h).toBeLessThanOrEqual((y + 1) * T + 1); }
       }
@@ -54,12 +55,13 @@ describe('Step 28b: outdoor ground art (pure)', () => {
       expect(a.y).toBeGreaterThan(0); expect(a.y).toBeLessThan(H * T);
     }
   });
-  it('every crater draws smooth ellipses that stay inside the map and are bigger than their bowl', () => {
-    for (const [cx, cy, r] of CRATERS) {
+  it('every crater draws lumpy outlines that stay inside the map and are bigger than their bowl', () => {
+    const span = (o: any, axis: 0 | 1) => { const v = o.pts.filter((_: number, i: number) => i % 2 === axis) as number[]; return Math.max(...v) - Math.min(...v); };
+    for (const [cx, cy, r] of ALL_CRATERS) {
       const ops = craterOps(cx, cy, r) as any[]; expect(ops.length).toBeGreaterThanOrEqual(5);
-      expect(ops.every(o => o.k === 'ell' && o.a > 0 && o.a <= 1)).toBe(true);
-      for (const o of ops) { expect(o.x - o.w / 2).toBeGreaterThan(0); expect(o.x + o.w / 2).toBeLessThan(W * T); expect(o.y - o.h / 2).toBeGreaterThan(0); expect(o.y + o.h / 2).toBeLessThan(H * T); }
-      expect(ops[1].w).toBeGreaterThan(ops[3].w);
+      expect(ops.every(o => o.k === 'poly' && o.a > 0 && o.a <= 1 && o.pts.length >= 6 && o.pts.length % 2 === 0)).toBe(true);
+      for (const o of ops) for (let i = 0; i < o.pts.length; i += 2) { expect(o.pts[i]).toBeGreaterThan(0); expect(o.pts[i]).toBeLessThan(W * T); expect(o.pts[i + 1]).toBeGreaterThan(0); expect(o.pts[i + 1]).toBeLessThan(H * T); }
+      expect(span(ops[1], 0)).toBeGreaterThan(span(ops[3], 0));      // the rim is wider than the bowl floor
     }
   });
 });

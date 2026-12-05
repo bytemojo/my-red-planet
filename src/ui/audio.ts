@@ -1,5 +1,5 @@
 // Sound effects ported from the legacy prototype (WebAudio beeps, no asset files).
-import { holidayAvailable } from './holiday';
+import { holidayAvailable, holidayOn, onHolidayChange } from './holiday';
 import { FADE_SECONDS, fadeCurve, pickTrack, type MusicLocation, type MusicMode, type Track } from '../core/music';
 
 export const settings = (() => {
@@ -54,7 +54,7 @@ const fade = (gain: GainNode, to: number, seconds = FADE_SECONDS) => {
   try { gain.gain.setValueCurveAtTime(fadeCurve(from, to), now + 0.01, Math.max(0.05, seconds)); }
   catch { gain.gain.linearRampToValueAtTime(to, now + seconds); }
 };
-const wanted = (): Track | null => (settings.sound ? pickTrack(musicMode, musicLocation, holidayAvailable()) : null);
+const wanted = (): Track | null => (settings.sound ? pickTrack(musicMode, musicLocation, holidayAvailable(), holidayOn()) : null);
 const startVoice = async (v: Voice) => {
   if (v.pauseTimer !== undefined) { window.clearTimeout(v.pauseTimer); v.pauseTimer = undefined; }
   if (!v.el.paused) return;
@@ -84,11 +84,12 @@ const stopMusic = () => {
     v.gain.gain.cancelScheduledValues(0); v.gain.gain.value = 0; v.el.pause();
   }
 };
+if (typeof window !== 'undefined') onHolidayChange(() => { if (musicMode) void applyMusic(); }); // Holiday Mode switched: blend to the right track
 export const setSoundEnabled = (enabled: boolean) => {
   if (settings.sound === enabled) return settings.sound;
   settings.sound = enabled;
   saveSettings();
-  if (!enabled) stopMusic(); else if (musicMode) void applyMusic();
+  if (!enabled) { engineSet(0); stopMusic(); } else if (musicMode) void applyMusic();
   window.dispatchEvent(new Event('mrp:global-sound-change'));
   return settings.sound;
 };
@@ -130,6 +131,37 @@ function sweep(f0: number, f1: number, d: number, type: OscillatorType = 'sine',
   } catch { /* audio is optional */ }
 }
 function bell(f: number, d = 1.1, v = 0.07, delay = 0) { beep(f, d, 'sine', v, delay); beep(f * 2.01, d * 0.5, 'sine', v * 0.35, delay); beep(f * 3.02, d * 0.25, 'sine', v * 0.12, delay); }
+// ---- Truck engine: one looping voice (two oscillators through a low-pass), created on demand and torn down when it goes silent.
+// level 0 = off, 1 = idle rumble, 2 = driving, with `speed` 0..1 setting the pitch. Pitch and loudness glide (setTargetAtTime) so changes never click.
+interface Engine { a: OscillatorNode; b: OscillatorNode; lp: BiquadFilterNode; g: GainNode }
+let engine: Engine | null = null, engineLevel = 0, engineFrac = 0, engineKill: number | undefined;
+const engineSet = (level: 0 | 1 | 2, speed = level === 2 ? 1 : 0) => {
+  if (!settings.sound) level = 0;
+  const frac = level === 2 ? Math.round(Math.max(0, Math.min(1, speed)) * 20) / 20 : 0; // 0..1 in steps of 0.05: the pitch follows the truck's speed
+  if (level === engineLevel && frac === engineFrac) return;
+  engineLevel = level; engineFrac = frac;
+  try {
+    const ac = ensureAudio(), t = ac.currentTime;
+    if (engineKill !== undefined) { window.clearTimeout(engineKill); engineKill = undefined; }
+    if (level === 0) {
+      if (!engine) return;
+      const e = engine; e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t, 0.08);
+      engineKill = window.setTimeout(() => { engineKill = undefined; if (engine === e && engineLevel === 0) { try { e.a.stop(); e.b.stop(); } catch { /* already stopped */ } engine = null; } }, 500);
+      return;
+    }
+    if (!engine) {
+      const a = ac.createOscillator(), b = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain();
+      a.type = 'sawtooth'; b.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0.0001;
+      a.frequency.value = 38; b.frequency.value = 19;
+      a.connect(lp); b.connect(lp); lp.connect(g); g.connect(ac.destination); a.start(); b.start();
+      engine = { a, b, lp, g };
+    }
+    // idle (frac 0) = 38 Hz rumble; full speed (frac 1) = 74 Hz as before; in between it glides with the speed
+    const e = engine, f = frac;
+    e.a.frequency.setTargetAtTime(38 + 36 * f, t, 0.25); e.b.frequency.setTargetAtTime(19 + 18 * f, t, 0.25);
+    e.lp.frequency.setTargetAtTime(380 + 400 * f, t, 0.25); e.g.gain.setTargetAtTime(0.022 + 0.028 * f, t, 0.15);
+  } catch { /* audio is optional */ }
+};
 export const music = {
   set(mode: MusicMode) {
     musicMode = mode;
@@ -189,6 +221,11 @@ export const sfx = {
   // Airlock: the pump hisses and a tone slides down (depressurise) or up (pressurise, ending in a ready chime).
   depressurize: (secs = 4) => { sfx.hiss(secs); sweep(420, 90, Math.max(0.5, secs), 'sine', 0.03); for (let i = 0; i < 3; i++) beep(740, 0.1, 'square', 0.02, i * 0.5); },
   pressurize: (secs = 4) => { sfx.hiss(secs); sweep(90, 420, Math.max(0.5, secs), 'sine', 0.03); bell(1568, 0.6, 0.05, Math.max(0.5, secs)); },
+  // Truck: engine voice (see engineSet), plus cab sounds. engine(level, speed): 0 off, 1 idle, 2 driving (speed 0..1 = pitch).
+  engine: (level: 0 | 1 | 2, speed?: number) => engineSet(level, speed),
+  truckStart: () => { beep(1500, 0.02, 'square', 0.025); sweep(55, 120, 0.45, 'sawtooth', 0.05); burst({ d: 0.25, f0: 500, f1: 900, q: 0.7, v: 0.05, delay: 0.05 }); },
+  truckStop: () => { sweep(110, 45, 0.4, 'sawtooth', 0.045); beep(900, 0.04, 'square', 0.02, 0.35); },
+  truckEmpty: () => { sweep(520, 70, 0.9, 'sawtooth', 0.045); beep(440, 0.14, 'square', 0.03, 0.2); beep(330, 0.2, 'square', 0.03, 0.4); },
   hum: () => { beep(110, 0.5, 'sine', 0.012); beep(165, 0.5, 'sine', 0.006); },
   cough: () => { beep(140, 0.07, 'sawtooth', 0.04); beep(110, 0.09, 'sawtooth', 0.035, 0.09); beep(95, 0.1, 'sawtooth', 0.03, 0.2); },
   // Radio static: a short burst of filtered noise (generated, no audio file).

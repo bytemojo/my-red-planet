@@ -3,12 +3,13 @@
 // and the player leaves real footprints and kicks up snow clumps. Everything is drawn on top of the normal world and simply hidden when Holiday Mode is off,
 // so turning it off puts the normal red Mars straight back and gameplay never stops. Nothing here reads or changes game state (it only LOOKS at it).
 // Part 2 (decorations) and Part 3 (outfits) subscribe to the same switch: onHolidayChange() in ui/holiday.ts, and `world.holiday.on` here.
-import { CRATERS, T, W, H } from './layout';
+import { ALL_CRATERS, T, W, H } from './layout';
 import { hash } from './ground';
-import { ICE_BLUE, ICE_DEEP, iceCraterOps, snowTileOps } from './snowground';
+import { ICE_DEEP, iceCraterOps, snowTileOps } from './snowground';
+import { hillSnowOps } from './hills';
 import { gustStreak, makeFlake, stepFlake, windAt } from './snowmath';
 import { holidayOn, onHolidayChange } from '../ui/holiday';
-import { bakeStatic } from './bake';
+import { bakeStatic, bakeStaticTiled } from './bake';
 
 const FOOT_LIFE = 16;        // seconds a footprint stays visible before the snow blows back over it
 const MAX_PRINTS = 56, STEP_PX = 15;
@@ -20,34 +21,29 @@ export function buildHolidayWorld(scene, world, ctx, data) {
   const airlockPad = (x, y) => x >= 14 && x <= 17 && y >= 18 && y <= 20;
   const solarPad = (x, y) => x >= 9 && x <= 29 && y >= 21 && y <= 27;
   const snowy = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !inside[y][x] && kind[y][x] !== 'ridge' && !airlockPad(x, y);
+  const isMass = (x, y) => x < 0 || y < 0 || x >= W || y >= H || kind[y][x] === 'ridge';
   const inRoofed = (px, py) => { const x = Math.floor(px / T), y = Math.floor(py / T); return x < 0 || y < 0 || x >= W || y >= H || inside[y][x] || kind[y][x] === 'wall' || kind[y][x] === 'glass'; };
 
   const layers = []; // everything that must hide when Holiday Mode is off
   let built = false, groundG = null;
   const capRows = new Map();
   const capAt = (y) => { let g = capRows.get(y); if (!g) { g = scene.add.graphics().setDepth((y + 1) * T + 1); capRows.set(y, g); } return g; };
-  const replay = (g, ops) => ops.forEach(o => { if (o.a <= 0) return; if (o.k === 'rect') { g.fillStyle(o.c, o.a); g.fillRect(o.x, o.y, o.w, o.h); } else if (o.k === 'ell') { g.fillStyle(o.c, o.a); g.fillEllipse(o.x, o.y, o.w, o.h); } else { g.lineStyle(o.lw, o.c, o.a); g.lineBetween(o.x1, o.y1, o.x2, o.y2); } });
+  const replay = (g, ops) => ops.forEach(o => { if (o.a <= 0) return; if (o.k === 'poly') { const pts = []; for (let i = 0; i < o.pts.length; i += 2) pts.push({ x: o.pts[i], y: o.pts[i + 1] }); g.fillStyle(o.c, o.a); g.fillPoints(pts, true); } else if (o.k === 'rect') { g.fillStyle(o.c, o.a); g.fillRect(o.x, o.y, o.w, o.h); } else if (o.k === 'ell') { g.fillStyle(o.c, o.a); g.fillEllipse(o.x, o.y, o.w, o.h); } else { g.lineStyle(o.lw, o.c, o.a); g.lineBetween(o.x1, o.y1, o.x2, o.y2); } });
   const offset = (ops, ox, oy) => ops.map(o => o.k === 'line' ? { ...o, x1: o.x1 + ox, y1: o.y1 + oy, x2: o.x2 + ox, y2: o.y2 + oy } : { ...o, x: o.x + ox, y: o.y + oy });
 
   function build() { // drawn once, the first time Holiday Mode is switched on (so other months pay nothing)
     built = true;
     groundG = scene.add.graphics().setDepth(1);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (snowy(x, y)) replay(groundG, offset(snowTileOps(x, y, terrain[y][x], solarPad(x, y)), x * T, y * T));
-    CRATERS.forEach(([cx, cy, r]) => replay(groundG, iceCraterOps(cx, cy, r)));
-    layers.push(groundG = bakeStatic(scene, groundG)); // finished: one texture instead of thousands of redrawn tiles
-    // cliffs: snow on the top face, a bright lip on the front face, and a few icicles hanging down
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (kind[y][x] === 'ridge') {
-      const g = capAt(y), px = x * T, py = y * T, r = (s) => hash(x, y, 300 + s);
-      g.fillStyle(0xf4f9ff, 1); g.fillRect(px, py - 18, T, 32); g.fillStyle(0xdbe8f6, 1); g.fillRect(px, py + 2, T, 12);
-      g.fillStyle(0xffffff, 0.9); g.fillRect(px + 3 + r(1) * 8, py - 14 + r(2) * 6, 10 + r(3) * 8, 3);
-      g.fillStyle(0xffffff, 1); g.fillRect(px, py + 14, T, 5); g.fillStyle(ICE_BLUE, 0.9); g.fillRect(px, py + 18, T, 1);
-      for (let i = 0; i < 3; i++) if (r(10 + i) < 0.7) { const ix = px + 3 + i * 10 + r(20 + i) * 4, len = 4 + r(30 + i) * 7; g.fillStyle(0xdff1ff, 0.95); g.fillTriangle(ix, py + 19, ix + 3, py + 19, ix + 1.5, py + 19 + len); }
-    }
+    ALL_CRATERS.forEach(([cx, cy, r]) => replay(groundG, iceCraterOps(cx, cy, r)));
+    layers.push(...bakeStaticTiled(scene, groundG)); groundG = null; // finished: a grid of textures instead of thousands of redrawn tiles
+    // The snow follows the same lumpy cliff shapes as the rock beneath it.
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (kind[y][x] === 'ridge') replay(capAt(y), hillSnowOps(x, y, isMass));
     // rocks: a rounded snow cap on top and a little drift against the foot
     rocks.forEach(([x, y, w]) => { const g = capAt(y), px = x * T, py = y * T, pw = w * T;
       g.fillStyle(0xdbe8f6, 1); g.fillRoundedRect(px + 3, py - 8, pw - 6, 22, 6); g.fillStyle(0xffffff, 1); g.fillRoundedRect(px + 4, py - 9, pw - 8, 15, 6);
       g.fillStyle(ICE_DEEP, 0.3); g.fillEllipse(px + pw / 2 + 4, py + T - 3, pw - 2, 7); g.fillStyle(0xffffff, 0.9); g.fillEllipse(px + pw / 2, py + T - 5, pw - 6, 6); });
-    capRows.forEach((g, y) => { layers.push(bakeStatic(scene, g)); capRows.set(y, null); }); // snow caps are finished too
+    capRows.forEach((g, y) => { layers.push(...bakeStaticTiled(scene, g)); capRows.set(y, null); }); // snow caps are finished too
   }
 
   // ----- falling snow: world-space flakes inside the camera view; flakes over the roofed base are skipped (it snows outside only) -----

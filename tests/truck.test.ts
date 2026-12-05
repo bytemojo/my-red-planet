@@ -8,33 +8,33 @@ const run = (t: ReturnType<typeof newTruckState>, secs: number, step: number, f:
 
 describe('Step 28f: Mars truck core', () => {
   it('starts full and parked', () => { expect(newTruckState()).toEqual({ energy: 100, driving: false }); });
-  it('constants: 120 s of driving, 300 s of charging', () => { expect(TRUCK.DRIVE_SECONDS).toBe(120); expect(TRUCK.CHARGE_SECONDS).toBe(300); });
-  it('a full charge lasts exactly 120 s of driving, whatever the step size', () => {
+  it('constants: 60 s of driving, 120 s of charging', () => { expect(TRUCK.DRIVE_SECONDS).toBe(60); expect(TRUCK.CHARGE_SECONDS).toBe(120); });
+  it('a full charge lasts exactly 60 s of driving, whatever the step size', () => {
     for (const step of [1, 0.5, 1 / 60, 0.1]) {
-      let t = newTruckState(); const before = run(t, 119, step, drive);
+      let t = newTruckState(); const before = run(t, 59, step, drive);
       expect(before.energy).toBeGreaterThan(0); expect(before.driving).toBe(true);
-      t = run(t, 120, step, drive); expect(t.energy).toBe(0); expect(t.driving).toBe(false);
+      t = run(t, 60, step, drive); expect(t.energy).toBe(0); expect(t.driving).toBe(false);
     }
-    expect(drive(newTruckState(), 120).energy).toBe(0);
+    expect(drive(newTruckState(), 60).energy).toBe(0);
   });
   it('at 0 energy driving does nothing and never goes negative', () => {
     const t = drive({ energy: 0, driving: false }, 5); expect(t).toEqual({ energy: 0, driving: false });
     expect(drive({ energy: 0.5, driving: true }, 50).energy).toBe(0);
   });
-  it('parked and idle: 0 to full in exactly 300 s, capped at 100', () => {
+  it('parked and idle: 0 to full in exactly 120 s, capped at 100', () => {
     for (const step of [1, 0.5, 1 / 60]) {
-      const t = run({ energy: 0, driving: false }, 300, step, charge); expect(t.energy).toBe(100);
-      expect(run({ energy: 0, driving: false }, 150, step, charge).energy).toBeCloseTo(50, 6);
+      const t = run({ energy: 0, driving: false }, 120, step, charge); expect(t.energy).toBe(100);
+      expect(run({ energy: 0, driving: false }, 60, step, charge).energy).toBeCloseTo(50, 6);
     }
     expect(charge({ energy: 99, driving: false }, 600).energy).toBe(100);
   });
   it('no charging while driving; parking makes it charge again', () => {
     const d = { energy: 40, driving: true }; expect(charge(d, 100)).toEqual(d);
-    const p = park(d); expect(p.driving).toBe(false); expect(charge(p, 30).energy).toBe(50);
+    const p = park(d); expect(p.driving).toBe(false); expect(charge(p, 30).energy).toBe(65);
   });
-  it('driveSecondsLeft rounds up and is 120 when full, 0 when empty', () => {
-    expect(driveSecondsLeft(newTruckState())).toBe(120); expect(driveSecondsLeft({ energy: 0, driving: false })).toBe(0);
-    expect(driveSecondsLeft({ energy: 50, driving: false })).toBe(60); expect(driveSecondsLeft(drive(newTruckState(), 1))).toBe(119);
+  it('driveSecondsLeft rounds up and is 60 when full, 0 when empty', () => {
+    expect(driveSecondsLeft(newTruckState())).toBe(60); expect(driveSecondsLeft({ energy: 0, driving: false })).toBe(0);
+    expect(driveSecondsLeft({ energy: 50, driving: false })).toBe(30); expect(driveSecondsLeft(drive(newTruckState(), 1))).toBe(59);
   });
   it('the truck can never enter the base: every indoor tile, wall, the airlock door and apron and the storage annex are blocked', () => {
     const L: any = buildLayout();

@@ -1,5 +1,15 @@
 # HANDOFF (update at the end of every session)
 
+## Latest continuation (2026-12-05): chunks 3b–5 selectively merged
+**Status: supplied terrain, truck, research, and perk features are integrated. `npm run check` passes (69 test files, 841 passed, 1 skipped, type-check and production build).**
+- Ported the larger outdoor terrain, rocky hill ring, cave depth, exploration warning, and distant-hill haze from the earlier archives without replacing the current game baseline.
+- Added truck heading/steering, battery timing and sound, and gameplay music selection that follows Holiday Mode.
+- Added deterministic research glints and sample collection, journal discoveries, XP ranks, and earned task-speed perks.
+- Added the in-game XP chip with rank progress and next-perk text. Browser smoke reached Episode 1; the chip appeared in gameplay, hid for an active interaction prompt, and hid during a story dialogue.
+- `git diff --check` passes. The production build retains existing Vite chunk warnings.
+- **Untested:** a full in-game sample collection and rank-up/perk sequence, the complete truck drive/repair path and human audio check, and physical-device layout/controls.
+- **Next:** browser-play those feature paths, then resume the rover-pup playtest queue below.
+
 ## Latest session (2026-12-05): rover pup patch applied
 **Status: patch applied; `npm run check` passes (63 test files, 776 passed, 1 skipped, type-check and production build).**
 - Applied `mrp-chunk6-patch.zip`: David's three post-storm rover conversations, rover repair rules, a friendly rover-pup follower, and rover/truck dust and tracks.

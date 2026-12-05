@@ -28,7 +28,7 @@ import { playCooking } from './kitchen-actions';
 import { PROP_RACKS, buildPropRacks, rackByZone, rackMarker, rackStand, rackZone, type RackArt } from './racks';
 import { STORAGE_BINS, binIndex, binStand, storageArt } from './storage';
 import { BAY } from './quarters';
-import { FARM_BEDS, MARKERS, roomAt, ZONES, bedStand, binZoneId, objectHit } from './layout';
+import { FARM_BEDS, MARKERS, roomAt, ZONES, bedStand, binZoneId, objectHit, isEdgeOrHill } from './layout';
 import { BIN_IDS, binView, unlockedCrops } from '../core/inventory';
 import { allCropsUnlocked } from '../story/aoki';
 import { ICON } from '../ui/icons';
@@ -50,7 +50,9 @@ import { openMicroscope } from '../ui/microscope';
 import { microscopeReady, viewerSamples, noteSample } from '../story/microscope';
 import { AIRLOCK, exposed as airExposedAt, innerBlocks, newAirlock, outerBlocks, stepAirlock, type Airlock, type Where } from '../core/airlock';
 import { buildAirlock, type AirlockArt } from './airlock';
-import { exitSpot, nearTruck, newTruckState, stepTruck, truckBlocked, type TruckPos } from '../core/truck';
+import { TRUCK, exitSpot, headingOf, nearTruck, newTruckState, stepTruck, truckBlocked, truckSpeedFraction, type TruckPos } from '../core/truck';
+import { UNCHARTED_REACH, UNCHARTED_TEXT, UNCHARTED_TITLE, nearRock, newOuting, stepOuting } from '../core/uncharted';
+import { canCollect, collectSpot, spotDone, type ResearchSpot } from '../core/research';
 import { TRUCK_PARK } from './truck';
 import { refreshTruckBar } from '../ui/hud';
 import { CREW_IDS } from '../core/crewlife';
@@ -59,7 +61,7 @@ import { SPACE_MEALS } from '../core/meals';
 import type { Dir } from './pixelart';
 import { clamp, $, UI, flashMeter, warnFlash, head, optCard, overlay, runPending, showReport, showSimple, showStageResult, stageScore, toast, noticeCard, journalHtml, esc, chip } from '../ui/ui';
 import { objectiveZones, pickRadarTarget } from '../core/radar';
-import { refreshHud, initHud, updateRadar, promptInfo, promptHtml } from '../ui/hud';
+import { refreshHud, initHud, updateRadar, promptInfo, promptHtml, setXpBlocked } from '../ui/hud';
 import { openBath, openCave, openCaveLocked, openComms, openControl, openCrew, openFarm, openGym, openKitchen, openLab, openLs, openPumpMode, openRover, openRoverLocked, openSeedPicker, openSolar, type Host } from '../ui/panels';
 import { playWorkout } from '../ui/gym';
 import type { Machine } from '../core/gym';
@@ -83,6 +85,7 @@ export class WorldScene extends Phaser.Scene {
   facing: Dir = 'down'; flip = false; acting: { frame: string; frames?: string[]; pose?: { name: 'pull' | 'kneel'; count: number; ms: number }; until: number; then?: () => void } | null = null;
   onMenu: () => void = () => {};
   // Step 28h: the Mars truck. inTruck = the explorer is in the cab (the sprite is hidden, the truck IS the player). The truck keeps its place when parked.
+  outing = newOuting(); glintSpot: ResearchSpot | null = null;
   inTruck = false; truckPos: TruckPos = { x: TRUCK_PARK.x, y: TRUCK_PARK.y, facing: 1 }; truckMoving = false; truckEmptyAt = -9999; truckPlaced = '';
   climb: { t0: number; dir: 'in' | 'out'; from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
   onReplay: () => void = () => {};
@@ -335,7 +338,31 @@ export class WorldScene extends Phaser.Scene {
   doAct() {
     const z = this.curZone; if (!z || UI.blocking() || this.busy || this.acting || this.action.locked || this.climb) return; sfx.click();
     const h = this.host;
-    ({ truck: () => (this.inTruck ? this.exitTruck() : this.enterTruck()), microscope: () => this.microscopeAct(), comms: () => this.commsAct(), dish: () => this.repairDish(), ice: () => this.iceAct(), intake: () => this.intakeAct(), pump: () => this.pumpAct(), lever: () => this.leverAct(), pod: () => this.podAct(), wiki: () => this.wikiAct(), chess: () => this.tableAct('chess'), checkers: () => this.tableAct('checkers'), farm: () => this.farmAct(),  ls: () => openLs(h), solar: () => this.solarAct(h), control: () => openControl(h), sick: () => openCrew(h), kitchen: () => this.kitchenAct(), hatch: () => this.state().ep ? this.hatchAct() : this.serveMeal(), suit: () => this.suitAct(), bands: () => this.pullBands(), bike: () => openGym(h, 'bike'), rower: () => openGym(h, 'rower'), lab: () => openLab(h), bath: () => openBath(h), rover: () => this.roverAct(h), cave: () => (this.state().flags.cave_unlocked ? openCave(h) : openCaveLocked(h)), ...Object.fromEntries(PROP_RACKS.map(r => [r.zone, () => this.useRack(r.zone)])), ...Object.fromEntries(STORAGE_BINS.map(b => [binZoneId(b.id), () => this.openBin(binZoneId(b.id))])) } as Record<string, () => void>)[z]?.();
+    ({ glint: () => this.glintAct(), truck: () => (this.inTruck ? this.exitTruck() : this.enterTruck()), microscope: () => this.microscopeAct(), comms: () => this.commsAct(), dish: () => this.repairDish(), ice: () => this.iceAct(), intake: () => this.intakeAct(), pump: () => this.pumpAct(), lever: () => this.leverAct(), pod: () => this.podAct(), wiki: () => this.wikiAct(), chess: () => this.tableAct('chess'), checkers: () => this.tableAct('checkers'), farm: () => this.farmAct(),  ls: () => openLs(h), solar: () => this.solarAct(h), control: () => openControl(h), sick: () => openCrew(h), kitchen: () => this.kitchenAct(), hatch: () => this.state().ep ? this.hatchAct() : this.serveMeal(), suit: () => this.suitAct(), bands: () => this.pullBands(), bike: () => openGym(h, 'bike'), rower: () => openGym(h, 'rower'), lab: () => openLab(h), bath: () => openBath(h), rover: () => this.roverAct(h), cave: () => (this.state().flags.cave_unlocked ? openCave(h) : openCaveLocked(h)), ...Object.fromEntries(PROP_RACKS.map(r => [r.zone, () => this.useRack(r.zone)])), ...Object.fromEntries(STORAGE_BINS.map(b => [binZoneId(b.id), () => this.openBin(binZoneId(b.id))])) } as Record<string, () => void>)[z]?.();
+  }
+  nearGlint(x: number, y: number, reach: number): ResearchSpot | null {
+    const s = this.state(); let best: ResearchSpot | null = null, bestDistance = reach;
+    for (const spot of world.glints?.spots ?? []) {
+      if (spotDone(s, spot.id)) continue;
+      const distance = Math.hypot((spot.x + 0.5) * T - x, (spot.y + 0.5) * T - y);
+      if (distance <= bestDistance) { bestDistance = distance; best = spot; }
+    }
+    return best;
+  }
+  glintAct() {
+    const s = this.state(), spot = this.glintSpot; if (!spot) return;
+    const can = canCollect(s, spot);
+    if (!can.ok) { toast(`<b>${esc(can.msg)}</b>`, { kind: 'warn' }); sfx.warn(); return; }
+    playAction(this, 'collect_sample', {
+      stand: { x: (spot.x + 0.5) * T, y: (spot.y + 0.5) * T + 6 }, face: 'left',
+      onBeat: () => {
+        const result = collectSpot(s, spot); if (!result.ok) return;
+        sfx.ok(); sparkle(this, (spot.x + 0.5) * T, (spot.y + 0.5) * T - 8, 0xffffff); world.pop(world.player.x, world.player.y - 48, `+${result.xp} XP`, '#9dffb0');
+        if (result.rankUp) { sfx.done(); toast(`★ <b>New rank: ${esc(result.rankUp.name)}!</b> ${result.total} XP`, { kind: 'good', ms: 5000 }); }
+        else if (result.newFact && result.fact) toast(`<b>${esc(result.fact.title)}.</b> ${esc(result.fact.text)} <i>(saved in your journal)</i>`, { kind: 'good', ms: 6500 });
+        this.autosave();
+      },
+    });
   }
   // Step 6a: with a seed packet in hand, E walks to the nearest empty bed and plants it (crouch animation). Otherwise the farm panel opens
   // (water / harvest) and, if a bed is empty, a toast says what to hold.
@@ -680,6 +707,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.state();
     { const tp = this.truckPos; // Step 28h: the truck's own click box (the body, walk first like every other object)
       if (s.outside && point.x >= tp.x - 52 && point.x <= tp.x + 52 && point.y >= tp.y - 62 && point.y <= tp.y + 10) { this.walkToPoint(new Phaser.Math.Vector2(tp.x, tp.y + 22), 'truck', s); sfx.click(); return; } }
+    if (s.outside) { const spot = this.nearGlint(point.x, point.y, 26); if (spot) { this.walkToPoint(new Phaser.Math.Vector2((spot.x + 0.5) * T, (spot.y + 0.5) * T + 6), 'glint', s); sfx.click(); return; } }
     for (const k of Object.keys(ZONES)) {
       const z = ZONES[k];
       const hitZone = k === 'solar'
@@ -720,32 +748,32 @@ export class WorldScene extends Phaser.Scene {
   }
   // ----- Step 28h: the Mars truck -----
   /** Saved in flags (no save-version change): where the truck is parked and whether the explorer is in the cab. */
-  syncTruckFlags() { if (!this.sess) return; const f = this.sess.state.flags; f.truck_x = Math.round(this.truckPos.x); f.truck_y = Math.round(this.truckPos.y); f.truck_f = this.truckPos.facing; f.in_truck = this.inTruck; }
+  syncTruckFlags() { if (!this.sess) return; const f = this.sess.state.flags; f.truck_x = Math.round(this.truckPos.x); f.truck_y = Math.round(this.truckPos.y); f.truck_f = this.truckPos.facing; f.truck_h = Math.round(headingOf(this.truckPos) * 1000) / 1000; f.in_truck = this.inTruck; }
   restoreTruck(s: GameState) {
     s.truck ??= newTruckState(); const f = s.flags;
-    if (typeof f.truck_x === 'number' && typeof f.truck_y === 'number') this.truckPos = { x: f.truck_x, y: f.truck_y, facing: f.truck_f === -1 ? -1 : 1 };
-    this.inTruck = f.in_truck === true; this.climb = null; this.truckMoving = false; this.truckPlaced = '';
+    if (typeof f.truck_x === 'number' && typeof f.truck_y === 'number') { const facing: 1 | -1 = f.truck_f === -1 ? -1 : 1; this.truckPos = { x: f.truck_x, y: f.truck_y, facing, heading: headingOf({ facing, heading: typeof f.truck_h === 'number' ? f.truck_h : undefined }), speed: 0 }; }
+    this.inTruck = f.in_truck === true; this.outing = newOuting(); this.climb = null; this.truckMoving = false; this.truckPlaced = '';
     if (this.inTruck) { world.player.x = this.truckPos.x; world.player.y = this.truckPos.y; } // CONTINUE puts the explorer back in the cab
   }
   /** Instantly out of the cab (sleep, failure, reload): next to the truck, or where the player already is. */
   leaveTruckNow() {
     this.climb = null; if (!this.inTruck) { world.player.setAlpha(1); return; }
     const spot = exitSpot(this.truckPos, (x, y) => !this.hit(x, y)) ?? { x: this.truckPos.x, y: this.truckPos.y + 24 };
-    this.inTruck = false; if (this.sess) this.sess.state.flags.in_truck = false; world.player.x = spot.x; world.player.y = spot.y; world.player.setAlpha(1).setVisible(true); world.shadow.setVisible(true);
+    this.truckPos = { ...this.truckPos, speed: 0 }; this.inTruck = false; if (this.sess) this.sess.state.flags.in_truck = false; world.player.x = spot.x; world.player.y = spot.y; world.player.setAlpha(1).setVisible(true); world.shadow.setVisible(true);
   }
   enterTruck() {
     if (this.inTruck || this.climb || !this.state().outside) return;
     this.moveTarget = null; this.movePath = []; this.autoActZone = null;
     const p = world.player, tp = this.truckPos; this.facing = 'side'; this.flip = tp.x < p.x;
-    this.climb = { t0: this.time.now, dir: 'in', from: { x: p.x, y: p.y }, to: { x: tp.x + tp.facing * 4, y: tp.y - 4 } }; sfx.ok();
+    this.climb = { t0: this.time.now, dir: 'in', from: { x: p.x, y: p.y }, to: { x: tp.x + tp.facing * 4, y: tp.y - 4 } }; sfx.door(0.4); window.setTimeout(() => sfx.truckStart(), 380);
   }
   exitTruck() {
     if (!this.inTruck || this.climb) return;
     const spot = exitSpot(this.truckPos, (x, y) => !this.hit(x, y));
     if (!spot) { toast('<b>No room to get out here.</b> Drive to open ground.'); return; }
-    const p = world.player, tp = this.truckPos; this.inTruck = false; this.syncTruckFlags(); this.truckMoving = false;
+    this.truckPos = { ...this.truckPos, speed: 0 }; const p = world.player, tp = this.truckPos; this.inTruck = false; this.syncTruckFlags(); this.truckMoving = false;
     p.x = tp.x + tp.facing * 4; p.y = tp.y - 4; p.setAlpha(0.1).setVisible(true); world.shadow.setVisible(true); this.facing = 'side'; this.flip = spot.x < tp.x;
-    this.climb = { t0: this.time.now, dir: 'out', from: { x: p.x, y: p.y }, to: spot }; sfx.ok();
+    this.climb = { t0: this.time.now, dir: 'out', from: { x: p.x, y: p.y }, to: spot }; sfx.truckStop(); window.setTimeout(() => sfx.door(0.4), 250);
   }
   /** The short hop in or out of the cab (450 ms): the explorer slides to the door while fading in or out. */
   tickClimb() {
@@ -759,7 +787,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.state(); s.truck ??= newTruckState(); const was = s.truck.energy;
     const r = stepTruck(s.truck, this.truckPos, { dx, dy }, dt, (x, y) => truckBlocked((tx, ty) => tx < 0 || ty < 0 || tx >= W || ty >= H || !!world.blocked[ty]?.[tx], x, y));
     s.truck = r.truck; this.truckPos = r.pos; this.truckMoving = r.moving; world.player.x = r.pos.x; world.player.y = r.pos.y;
-    if ((r.empty || (was > 0 && r.truck.energy <= 0)) && this.time.now - this.truckEmptyAt > 5000) { this.truckEmptyAt = this.time.now; toast('<b>Truck battery empty.</b> The sun recharges it while it is parked. Press E to get out.'); } // gentle: no failure, no damage
+    if ((r.empty || (was > 0 && r.truck.energy <= 0)) && this.time.now - this.truckEmptyAt > 5000) { this.truckEmptyAt = this.time.now; sfx.truckEmpty(); toast('<b>Truck battery empty.</b> The sun recharges it while it is parked. Press E to get out.'); } // gentle: no failure, no damage
   }
 
   zoneOk(k: string, s: GameState, ins: boolean) {
@@ -812,8 +840,10 @@ export class WorldScene extends Phaser.Scene {
     world.roverArt?.update(t, prefersReducedMotion()); // Step 28c
     this.tickMovers(s, dt); // rover pup, dust and tracks
     world.caveArt?.update(t, prefersReducedMotion()); // Step 28e
-    { const tp = this.truckPos, key = tp.x.toFixed(1) + ',' + tp.y.toFixed(1) + ',' + tp.facing; if (key !== this.truckPlaced) { this.truckPlaced = key; world.truckArt?.setPlacement(tp.x, tp.y, tp.facing); } }
-    world.truckArt?.update(t, { driving: this.inTruck && this.truckMoving, lamp: daylight(s.hour, envForSol(s.sol).dust).lamp, reduced: prefersReducedMotion() }); // Step 28g art, 28h driving
+    { const tp = this.truckPos, key = tp.x.toFixed(1) + ',' + tp.y.toFixed(1) + ',' + tp.facing + ',' + headingOf(tp).toFixed(2); if (key !== this.truckPlaced) { this.truckPlaced = key; world.truckArt?.setPlacement(tp.x, tp.y, tp.facing, headingOf(tp)); } }
+    world.truckArt?.update(t, { driving: this.inTruck && this.truckMoving, speed: this.inTruck ? (this.truckPos.speed ?? 0) : 0, lamp: daylight(s.hour, envForSol(s.sol).dust).lamp, reduced: prefersReducedMotion() }); // Step 28g art, 28h driving
+    { const te = (s.truck?.energy ?? TRUCK.MAX) / TRUCK.MAX; world.truckArt?.setEnergy(te, this.inTruck || te < 0.999, this.inTruck); }
+    sfx.engine(this.inTruck && !this.climb && !UI.blocking() ? (this.truckMoving ? 2 : 1) : 0, truckSpeedFraction(this.truckPos.speed ?? 0));
     refreshTruckBar(this.inTruck, s.truck);
     // Room names: hidden while you stand in that room, half strength everywhere else.
     this.roomLabels ??= (this.children.list.filter((o: any) => o.getData?.('room')) as Phaser.GameObjects.Text[]).map(o => { o.setScale(0.7); return o; }); // smaller room names
@@ -822,7 +852,7 @@ export class WorldScene extends Phaser.Scene {
     for (const o of this.roomLabels) o.setAlpha(o.getData('room') === here ? 0 : 0.45);
     if (this.acting && t >= this.acting.until) { const a = this.acting; this.acting = null; a.then?.(); }
     const blocking = UI.blocking() || this.busy || !!s.failed || !!this.acting || !!this.climb;
-    if (!this.inTruck || blocking) { s.truck ??= newTruckState(); s.truck = stepTruck(s.truck, this.truckPos, { dx: 0, dy: 0 }, dt, () => false).truck; this.truckMoving = false; } // parked and idle: solar charging (300 s)
+    if (!this.inTruck || blocking) { s.truck ??= newTruckState(); if (this.inTruck) this.truckPos = { ...this.truckPos, speed: 0 }; s.truck = stepTruck(s.truck, this.truckPos, { dx: 0, dy: 0 }, dt, () => false).truck; this.truckMoving = false; } // parked and idle: solar charging (120 s)
     let dx = 0, dy = 0;
     if (!blocking) {
       const free = !this.action.locked; // keys and joystick are ignored while an action plays
@@ -877,7 +907,11 @@ export class WorldScene extends Phaser.Scene {
     const step = moving ? [1, 0, 2, 0][Math.floor(this.anim) % 4] : 0;
     const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T), ins = this.inTruck || !!(world.inside[ty] && world.inside[ty][tx]); // Step 28h: the truck is a sealed cab, so the driver counts as inside (no suit needed, no suit hint)
     if (s.outside === ins) { s.outside = !ins; if (s.outside) { toast('<b>Outside!</b> Watch your meters.', { kind: 'warn' }); sfx.warn(); } else if (s.suitOn && !this.inTruck) { toast('<b>Inside.</b> Suit refilling.', { kind: 'good' }); sfx.ok(); } refreshHud(s); }
-    music.location(s.outside ? 'outdoor' : 'indoor');
+    music.location(s.outside || this.inTruck ? 'outdoor' : 'indoor');
+    const away = s.outside || this.inTruck;
+    const touching = away && !blocking && nearRock(isEdgeOrHill, p.x, p.y - 3, this.inTruck ? UNCHARTED_REACH.truck : UNCHARTED_REACH.walk);
+    const outing = stepOuting(this.outing, away, touching); this.outing = outing.state;
+    if (outing.fire) { toast(`<b>${UNCHARTED_TITLE}</b> ${UNCHARTED_TEXT}`, { kind: 'warn', ms: 4500 }); sfx.warn(); }
     const pose = (['step1', 'stand', 'step2', 'stand'] as const)[step === 0 ? 1 : step === 1 ? 0 : 2];
     const suited = s.ep ? s.suitOn : s.outside;
     drawPlayer(this, t, suited, pose); this.racks?.setHeld(this.held.item);
@@ -946,7 +980,11 @@ export class WorldScene extends Phaser.Scene {
       if (inZone && this.zoneOk(k, s, ins)) { z = k; break; }
     }
     if (this.inTruck && !blocking) z = 'truck'; else if (!z && !blocking && s.outside && nearTruck(p.x, p.y, this.truckPos)) z = 'truck'; // Step 28h: the truck is a moving 'zone'
+    this.glintSpot = null;
+    if (!z && !blocking && s.outside && !this.inTruck) { const spot = this.nearGlint(p.x, p.y, 34); if (spot) { z = 'glint'; this.glintSpot = spot; } }
     this.setPrompt(z);
+    world.glints?.update(t, (id: string) => spotDone(this.state(), id), prefersReducedMotion());
+    setXpBlocked(blocking || this.action.locked);
     if (z && z === this.autoActZone && !this.moveTarget && !blocking) {
       const answer = this.autoAnswerIntercom && z === 'sick';
       this.autoActZone = null; this.autoAnswerIntercom = false;

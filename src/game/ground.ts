@@ -1,11 +1,12 @@
 // Step 28b: OUTDOOR GROUND ART as pure data. groundOps() returns draw commands for one outdoor tile; world.ts replays them on a Phaser Graphics
 // object (and tests / a preview script can replay them anywhere). Deterministic: a per-tile hash, never a shared random stream, so the art
 // never changes when the map or other drawing changes. Original art: red and ochre regolith, pebbles, ripples, small dunes, craters, tyre tracks.
-import { CRATERS, LANDMARKS, T, type Terrain } from './layout';
+import { ALL_CRATERS, LANDMARKS, T, type Terrain } from './layout';
 
 export type Op =
   | { k: 'rect'; x: number; y: number; w: number; h: number; c: number; a: number }
   | { k: 'ell'; x: number; y: number; w: number; h: number; c: number; a: number }
+  | { k: 'poly'; pts: number[]; c: number; a: number } // an irregular filled outline, points as x,y pairs in world px (natural rocks and craters)
   | { k: 'line'; x1: number; y1: number; x2: number; y2: number; c: number; a: number; lw: number };
 
 /** Deterministic 0..1 hash of a tile and a salt. */
@@ -38,7 +39,7 @@ function onTrack(x: number, y: number): { horizontal: boolean } | null {
   }
   return null;
 }
-const craterAt = (x: number, y: number) => { for (const [cx, cy, r] of CRATERS) { const d = Math.hypot(x - cx, y - cy); if (d <= r + 0.5) return { cx, cy, r, d }; } return null; };
+const craterAt = (x: number, y: number) => { for (const [cx, cy, r] of ALL_CRATERS) { const d = Math.hypot(x - cx, y - cy); if (d <= r + 0.5) return { cx, cy, r, d }; } return null; };
 
 /** Draw commands for ONE outdoor tile at tile (x, y). Pixel coordinates are world pixels (tile * T). */
 export function groundTileOps(x: number, y: number, terrain: Terrain, nearBase: boolean): Op[] {
@@ -94,18 +95,43 @@ export function groundTileOps(x: number, y: number, terrain: Terrain, nearBase: 
   return ops;
 }
 
-/** Smooth crater shapes (drawn over the tiles, so no square edges): a light raised rim, a dark bowl, shadow under the far rim, light on the near inner wall. */
+/**
+ * Natural, lumpy craters (drawn over the tiles, so no square edges and no clean circle): every outline wobbles with two slow waves plus per-point noise, the bowl sits a
+ * little off-centre, the north rim is broken by chips, and ejecta blotches, loose rocks and a few streaks lie round it. Same five colours as before (the ice art recolours them).
+ * Order matters for the tests: [0] shadow, [1] rim, [2] inner wall, [3] bowl floor (dark), [4] lighter floor, [5] far-rim shadow, [6] sunlit near wall, then the extras.
+ */
 export function craterOps(cx: number, cy: number, r: number): Op[] {
-  const X = (cx + 0.5) * T, Y = (cy + 0.5) * T, R = r * T;
-  return [
-    { k: 'ell', x: X + 3, y: Y + 5, w: R * 2.25, h: R * 1.7, c: 0x000000, a: 0.18 },     // soft shadow outside the rim
-    { k: 'ell', x: X, y: Y, w: R * 2.2, h: R * 1.65, c: 0xd9885a, a: 0.55 },             // raised rim, lit
-    { k: 'ell', x: X, y: Y + 3, w: R * 1.8, h: R * 1.3, c: 0x7a3320, a: 1 },             // inner wall
-    { k: 'ell', x: X, y: Y + 6, w: R * 1.55, h: R * 1.08, c: 0x4a1d10, a: 0.9 },         // bowl floor, dark
-    { k: 'ell', x: X, y: Y + 9, w: R * 1.2, h: R * 0.72, c: 0x6e2f1d, a: 0.7 },          // floor, a little lighter in the middle
-    { k: 'ell', x: X, y: Y - R * 0.5, w: R * 1.5, h: R * 0.32, c: 0x000000, a: 0.25 },   // shadow under the far (north) rim
-    { k: 'ell', x: X, y: Y + R * 0.6, w: R * 1.3, h: R * 0.22, c: 0xf0a878, a: 0.25 },   // sunlit near inner wall
-  ];
+  const X = (cx + 0.5) * T, Y = (cy + 0.5) * T, R = r * T, ops: Op[] = [];
+  const h = (salt: number) => hash(cx, cy, 900 + salt);
+  const p1 = h(1) * 6.28, p2 = h(2) * 6.28, asp = 0.7 + h(3) * 0.1;
+  const outline = (scale: number, ox: number, oy: number, wob: number, n: number, salt: number, from = 0, to = Math.PI * 2): number[] => {
+    const pts: number[] = [];
+    for (let i = 0; i <= n; i++) { const a = from + ((to - from) * i) / n, f = 1 + wob * (0.6 * Math.sin(2 * a + p1) + 0.4 * Math.sin(3 * a + p2)) + (hash(cx + i, cy, 950 + salt) - 0.5) * wob * 0.8; pts.push(X + ox + Math.cos(a) * R * scale * f, Y + oy + Math.sin(a) * R * scale * f * asp); }
+    return pts;
+  };
+  const poly = (pts: number[], c: number, a: number) => ops.push({ k: 'poly', pts, c, a });
+  poly(outline(1.14, 3, 6, 0.2, 44, 1), 0x000000, 0.18);                                   // [0] soft shadow outside the rim
+  poly(outline(1.1, 0, 0, 0.2, 44, 2), 0xd9885a, 0.55);                                     // [1] raised rim, lit
+  poly(outline(0.9, 0, 3, 0.17, 40, 3), 0x7a3320, 1);                                       // [2] inner wall
+  poly(outline(0.74, h(4) * 6 - 3, 6, 0.2, 36, 4), 0x4a1d10, 0.9);                          // [3] bowl floor, dark, a little off-centre
+  poly(outline(0.5, h(5) * 8 - 4, 9, 0.24, 28, 5), 0x6e2f1d, 0.7);                          // [4] floor, lighter in the middle
+  const far = outline(0.88, 0, 2, 0.17, 24, 6, Math.PI * 1.1, Math.PI * 1.9), farIn = outline(0.7, 0, 8, 0.2, 24, 7, Math.PI * 1.9, Math.PI * 1.1);
+  poly([...far, ...farIn], 0x000000, 0.28);                                                 // [5] shadow under the far (north) rim: a crescent
+  const near = outline(0.84, 0, 3, 0.17, 20, 8, Math.PI * 0.15, Math.PI * 0.85), nearIn = outline(0.7, 0, 1, 0.2, 20, 9, Math.PI * 0.85, Math.PI * 0.15);
+  poly([...near, ...nearIn], 0xf0a878, 0.3);                                                // [6] sunlit near inner wall: a crescent
+  // ejecta: scattered light and dark blotches thrown outside the rim, mostly to the south where the rim is low
+  for (let i = 0; i < 9; i++) {
+    const a = h(20 + i) * 6.28, d = 1.2 + h(40 + i) * 0.35, ex = X + Math.cos(a) * R * d, ey = Y + Math.sin(a) * R * d * asp, w = 5 + h(60 + i) * 11;
+    poly([ex - w, ey, ex - w * 0.3, ey - w * 0.45, ex + w * 0.5, ey - w * 0.3, ex + w, ey + w * 0.1, ex + w * 0.2, ey + w * 0.4], i % 2 ? 0x000000 : 0xd9885a, i % 2 ? 0.14 : 0.2);
+  }
+  // chips and boulders along the broken north rim, and loose rocks lying in the bowl
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI * (1.05 + 0.9 * (i / 5)) + (h(80 + i) - 0.5) * 0.2, d = 0.98 + (h(90 + i) - 0.5) * 0.18, bx = X + Math.cos(a) * R * d, by = Y + Math.sin(a) * R * d * asp, w = 5 + h(100 + i) * 7;
+    poly([bx - w, by + 2, bx - w * 0.5, by - w * 0.6, bx + w * 0.4, by - w * 0.7, bx + w, by, bx + w * 0.5, by + w * 0.5], 0x7a3320, 1);
+    poly([bx - w, by + 2, bx - w * 0.5, by - w * 0.6, bx + w * 0.4, by - w * 0.7, bx + w * 0.1, by - w * 0.1], 0xd9885a, 0.85);
+  }
+  for (let i = 0; i < 4; i++) { const a = h(120 + i) * 6.28, d = 0.15 + h(130 + i) * 0.4, bx = X + Math.cos(a) * R * d, by = Y + 8 + Math.sin(a) * R * d * asp, w = 3 + h(140 + i) * 4; poly([bx - w, by, bx - w * 0.2, by - w * 0.6, bx + w, by - w * 0.2, bx + w * 0.6, by + w * 0.5], 0x6e2f1d, 1); poly([bx - w, by, bx - w * 0.2, by - w * 0.6, bx + w * 0.5, by - w * 0.3], 0xd9885a, 0.7); }
+  return ops;
 }
 /** Soft ground shadow for a rock (drawn under it, falling south-east). */
 export function rockShadowOps(rx: number, ry: number, w: number): Op[] {

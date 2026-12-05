@@ -6,7 +6,10 @@ import { bakeStatic } from './bake';
 
 const T = 32;
 /** The art box is the click box (layout.ts CLICK_BOXES.cave) and the solid rock body is its top two rows (layout.ts block(38,24,3,2)). */
-export const CAVE = { x: 38 * T, y: 24 * T, w: 3 * T, h: 3 * T, depth: 27 * T, mouthX: 39.5 * T, mouthY: 25.4 * T } as const;
+/** DEPTH RULE: a thing is drawn over the player and the truck only when its BASE is further south than their feet. The rock body ends at y = 26 * T (the solid
+ *  rows are 24-25), so its depth is 26 * T (not the bottom of the 3-row click box, which put it 1 row too deep and drew it over anything standing in front of it).
+ *  Flat things on the ground (shadow, loose rocks) sit under everybody; the sign is sorted at its own foot. */
+export const CAVE = { x: 38 * T, y: 24 * T, w: 3 * T, h: 3 * T, depth: 26 * T, mouthX: 39.5 * T, mouthY: 25.4 * T } as const;
 
 export interface CavePose { /** 0..1 strength of the faint cyan glow deep inside */ glow: number; /** 0..1 how far the glow light reaches */ reach: number }
 /** Pure animation: a slow breath (about 5 s), never fully dark and never bright. `reduced` = a steady glow. */
@@ -23,10 +26,11 @@ const h2 = (a: number, b: number) => { let n = Math.imul(a * 374761393 + b * 668
 
 export function buildCave(scene: Phaser.Scene): CaveArt {
   const cx = CAVE.mouthX, X0 = CAVE.x, Y0 = CAVE.y;
-  const st = scene.add.graphics().setDepth(CAVE.depth);
-  const R = (x: number, y: number, w: number, h: number, c: number, a = 1) => { st.fillStyle(c, a); st.fillRect(x, y, w, h); };
+  const st = scene.add.graphics().setDepth(CAVE.depth);                     // the rock body: sorted at its base
+  const R = (x: number, y: number, w: number, h: number, c: number, a = 1, g: Phaser.GameObjects.Graphics = st) => { g.fillStyle(c, a); g.fillRect(x, y, w, h); };
+  const gnd = scene.add.graphics().setDepth(2);                              // flat on the ground (above the ground bake, below every walker and the truck)
   // ground shadow
-  st.fillStyle(0x000000, 0.3); st.fillEllipse(cx, Y0 + 2 * T + 4, 140, 16);
+  gnd.fillStyle(0x000000, 0.3); gnd.fillEllipse(cx, Y0 + 2 * T + 4, 140, 16);
   // rock mound: stacked strips that widen toward the ground, lit from the upper left
   const strips = 11, top = Y0 - 10, bottom = Y0 + 2 * T;
   for (let i = 0; i < strips; i++) {
@@ -56,18 +60,18 @@ export function buildCave(scene: Phaser.Scene): CaveArt {
   R(cx - 14, bottom - 3, 28, 3, 0x3a1a10); R(cx - 10, bottom - 6, 20, 3, 0x24100a);
   // loose rocks on the apron (flat on the ground, with shadows)
   for (const [rx2, ry2, s] of [[-38, 56, 7], [-28, 62, 4], [30, 58, 6], [40, 64, 4], [-6, 66, 3], [14, 68, 5]] as const) {
-    st.fillStyle(0x000000, 0.28); st.fillEllipse(cx + rx2 + 1, Y0 + ry2 + s * 0.6, s * 2.2, s * 0.8);
-    R(cx + rx2 - s / 2, Y0 + ry2 - s / 2, s, s * 0.75, 0x7a4430); R(cx + rx2 - s / 2, Y0 + ry2 - s / 2, s, 1.5, 0xc77a4a);
+    gnd.fillStyle(0x000000, 0.28); gnd.fillEllipse(cx + rx2 + 1, Y0 + ry2 + s * 0.6, s * 2.2, s * 0.8);
+    R(cx + rx2 - s / 2, Y0 + ry2 - s / 2, s, s * 0.75, 0x7a4430, 1, gnd); R(cx + rx2 - s / 2, Y0 + ry2 - s / 2, s, 1.5, 0xc77a4a, 1, gnd);
   }
   // hazard sign: metal post and an amber triangle (a symbol, no words, so it reads at any size)
-  const sx = X0 - 4, sy = Y0 + 2 * T - 6;
-  R(sx - 1, sy - 22, 3, 28, 0x56627c); R(sx - 1, sy - 22, 1, 28, 0xc9d5ea); R(sx - 5, sy + 4, 11, 3, 0x24365a);
-  st.fillStyle(0x24365a, 1); st.fillTriangle(sx, sy - 40, sx - 15, sy - 14, sx + 15, sy - 14);
-  st.fillStyle(0xffb340, 1); st.fillTriangle(sx, sy - 37, sx - 12, sy - 16, sx + 12, sy - 16);
-  st.fillStyle(0x24100a, 1); st.fillRect(sx - 1, sy - 31, 3, 9); st.fillRect(sx - 1, sy - 20, 3, 3);
-  bakeStatic(scene, st);
+  const sx = X0 - 4, sy = Y0 + 2 * T - 6, sg = scene.add.graphics().setDepth(sy + 7); // its own layer, sorted at the foot of the post
+  R(sx - 1, sy - 22, 3, 28, 0x56627c, 1, sg); R(sx - 1, sy - 22, 1, 28, 0xc9d5ea, 1, sg); R(sx - 5, sy + 4, 11, 3, 0x24365a, 1, sg);
+  sg.fillStyle(0x24365a, 1); sg.fillTriangle(sx, sy - 40, sx - 15, sy - 14, sx + 15, sy - 14);
+  sg.fillStyle(0xffb340, 1); sg.fillTriangle(sx, sy - 37, sx - 12, sy - 16, sx + 12, sy - 16);
+  sg.fillStyle(0x24100a, 1); sg.fillRect(sx - 1, sy - 31, 3, 9); sg.fillRect(sx - 1, sy - 20, 3, 3);
+  bakeStatic(scene, st); bakeStatic(scene, gnd); bakeStatic(scene, sg);
   // glow layers: a faint cyan light far inside, drawn additively
-  const glow = scene.add.graphics().setDepth(CAVE.depth + 1).setBlendMode(1 as unknown as Phaser.BlendModes); // ADD
+  const glow = scene.add.graphics().setDepth(CAVE.depth + 0.5).setBlendMode(1 as unknown as Phaser.BlendModes); // ADD
   let last = -1;
   return {
     update(nowMs, reduced = false) {

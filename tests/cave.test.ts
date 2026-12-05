@@ -41,6 +41,14 @@ describe('Step 28e: the cave entrance', () => {
     const r = pathToClosestReachable(W, H, PLAYER_START, { x: Math.floor(lm.stand[0]), y: Math.floor(lm.stand[1]) }, isBlocked);
     expect(r.reached).toBe(true);
   });
+  it('depth sorting: the rock body is sorted at its base, so a walker or the truck in front of it is never drawn under it', () => {
+    expect(CAVE.depth).toBe(26 * T);                                     // the solid rows are 24-25 (block(38,24,3,2)), so the base is y = 26 * T
+    const { scene, gfx } = fakeScene(); buildCave(scene);
+    expect(gfx[1].depth).toBeLessThan(5);                                // shadow + loose rocks lie flat under everybody
+    expect(gfx[2].depth).toBeGreaterThanOrEqual(CAVE.y + 2 * T);         // the sign sorts at its own foot
+    expect(gfx[3].depth).toBeGreaterThan(gfx[0].depth);                  // glow stays over the dark opening
+    for (const feetY of [26 * T + 1, 26 * T + 8, 27 * T - 2]) expect(feetY).toBeGreaterThan(CAVE.depth); // a walker standing in front (player depth = feet y) wins
+  });
   it('the glow breathes slowly, never goes dark or bright, and is steady with reduced motion', () => {
     let min = 9, max = -9; for (let t = 0; t < 20000; t += 50) { const g = cavePose(t).glow; min = Math.min(min, g); max = Math.max(max, g); }
     expect(min).toBeGreaterThanOrEqual(0.2); expect(max).toBeLessThanOrEqual(0.85); expect(max - min).toBeGreaterThan(0.4);
@@ -48,15 +56,15 @@ describe('Step 28e: the cave entrance', () => {
   });
   it('builds a static layer plus an additive glow layer, and redraws only when the glow changes', () => {
     const { scene, gfx } = fakeScene(); const art = buildCave(scene);
-    expect(gfx.length).toBe(2); expect(gfx[0].depth).toBe(CAVE.depth); expect(gfx[1].blend).toBe(1);
+    expect(gfx.length).toBe(4); expect(gfx[0].depth).toBe(CAVE.depth); expect(gfx[3].blend).toBe(1); // body, flat ground bits, sign, glow
     expect(gfx[0].ops.length).toBeGreaterThan(60);                       // a detailed pixel build, not a blob
-    art.update(0); const n = gfx[1].ops.length; expect(n).toBeGreaterThan(0);
-    art.update(0); expect(gfx[1].ops.length).toBe(n);                    // same pose: no redraw
+    art.update(0); const n = gfx[3].ops.length; expect(n).toBeGreaterThan(0);
+    art.update(0); expect(gfx[3].ops.length).toBe(n);                    // same pose: no redraw
     const nStatic = gfx[0].ops.length; art.update(2000); art.update(4000); expect(gfx[0].ops.length).toBe(nStatic); // static art is never redrawn
   });
   it('uses the amber hazard colour and the cyan glow colour from the game palette', () => {
     const { scene, gfx } = fakeScene(); const art = buildCave(scene); art.update(1000);
-    expect(gfx[0].ops.some(o => o.k === 'fillStyle' && o.a[0] === 0xffb340)).toBe(true);
-    expect(gfx[1].ops.some(o => o.k === 'fillStyle' && o.a[0] === 0x39d9ff)).toBe(true);
+    expect(gfx[2].ops.some(o => o.k === 'fillStyle' && o.a[0] === 0xffb340)).toBe(true);
+    expect(gfx[3].ops.some(o => o.k === 'fillStyle' && o.a[0] === 0x39d9ff)).toBe(true);
   });
 });

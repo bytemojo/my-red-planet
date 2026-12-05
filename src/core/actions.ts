@@ -14,9 +14,10 @@
 // happened yet it fires it first, so game state and picture can never disagree.
 import type { GameState } from './types';
 import type { PropId } from './inventory';
+import { RESEARCH_ENERGY } from './research';
 
 export type ActionPose = 'reach' | 'crouch' | 'pour' | 'kneel' | 'pull' | 'carry' | 'suitup' | 'sleep';
-export type ActionId = 'ice_chip' | 'ice_pour' | 'pull_bands' | 'pick_up' | 'put_down' | 'cook_ready' | 'cook_hydrate' | 'cook_heat' | 'serve_tray' | 'open_bin' | 'use_screen' | 'sit_play' | 'plant_seed' | 'water_bed' | 'harvest_crop' | 'store_crop' | 'suit_up' | 'suit_off' | 'repair_pump' | 'pump_mode' | 'panel_lever' | 'pod_sleep' | 'clean_panels' | 'repair_machine' | 'repair_dish' | 'repair_rover';
+export type ActionId = 'collect_sample' | 'ice_chip' | 'ice_pour' | 'pull_bands' | 'pick_up' | 'put_down' | 'cook_ready' | 'cook_hydrate' | 'cook_heat' | 'serve_tray' | 'open_bin' | 'use_screen' | 'sit_play' | 'plant_seed' | 'water_bed' | 'harvest_crop' | 'store_crop' | 'suit_up' | 'suit_off' | 'repair_pump' | 'pump_mode' | 'panel_lever' | 'pod_sleep' | 'clean_panels' | 'repair_machine' | 'repair_dish' | 'repair_rover';
 
 /** One drawn frame of a pose, held for `ms` milliseconds. */
 export interface PoseStep { pose: ActionPose; frame: number; ms: number }
@@ -30,6 +31,7 @@ export interface ActionDef {
 const seq = (pose: ActionPose, ms: number[]): PoseStep[] => ms.map((m, frame) => ({ pose, frame, ms: m }));
 
 export const ACTION_DEFS: Record<ActionId, ActionDef> = {
+  collect_sample: { id: 'collect_sample', label: 'Collect a sample', steps: [0, 1, 2, 3, 2, 3].map((frame, i) => ({ pose: 'kneel' as const, frame, ms: [200, 300, 320, 320, 320, 260][i] })), beatStep: 4, energy: RESEARCH_ENERGY },
   // Proof 1: the resistance bands. A kneel-and-pull wind-up before the workout panel opens.
   // The workout itself still charges its own energy (core/gym.ts), so this wind-up is free.
   pull_bands: { id: 'pull_bands', label: 'Pull the bands', steps: seq('pull', [160, 160, 220, 260, 160]), beatStep: 2, energy: 0 },
@@ -88,11 +90,15 @@ export const ACTION_DEFS: Record<ActionId, ActionDef> = {
 export const REDUCED_MOTION_SCALE = 0.35;   // prefers-reduced-motion: shorter animations, same logic
 export const MIN_STEP_MS = 60;
 export const WALK_TIMEOUT_MS = 8000;        // never stay locked forever if the walk gets stuck
-export const stepMs = (ms: number, reduced: boolean) => (reduced ? Math.max(MIN_STEP_MS, Math.round(ms * REDUCED_MOTION_SCALE)) : ms);
+export const stepMs = (ms: number, reduced: boolean, time = 1) => (reduced || time !== 1 ? Math.max(MIN_STEP_MS, Math.round(ms * (reduced ? REDUCED_MOTION_SCALE : 1) * time)) : ms);
+
+/** Faster tasks only affect actions whose timing is owned by this runner. */
+export const SPEEDABLE: ReadonlySet<ActionId> = new Set<ActionId>(['collect_sample', 'pick_up', 'put_down', 'open_bin', 'use_screen', 'serve_tray', 'cook_ready', 'cook_hydrate', 'cook_heat', 'plant_seed', 'water_bed', 'harvest_crop', 'store_crop', 'pull_bands']);
 
 export interface Timeline { steps: PoseStep[]; beatAt: number; total: number }
-export function buildTimeline(def: ActionDef, reduced = false): Timeline {
-  const steps = def.steps.map(s => ({ ...s, ms: stepMs(s.ms, reduced) }));
+export function buildTimeline(def: ActionDef, reduced = false, time = 1): Timeline {
+  const taskTime = SPEEDABLE.has(def.id) ? time : 1;
+  const steps = def.steps.map(s => ({ ...s, ms: stepMs(s.ms, reduced, taskTime) }));
   const beatAt = steps.slice(0, def.beatStep).reduce((a, s) => a + s.ms, 0);
   return { steps, beatAt, total: steps.reduce((a, s) => a + s.ms, 0) };
 }
@@ -117,6 +123,7 @@ export class ActionRunner {
   phase: ActionPhase = 'idle';
   private def: ActionDef | null = null; private hooks: ActionHooks = {}; private tl: Timeline | null = null;
   private t = 0; private walkT = 0; private beatFired = false;
+  speed = 1;
   get locked() { return this.phase !== 'idle'; }
   get current() { return this.def; }
   get beatDone() { return this.beatFired; }
@@ -124,7 +131,7 @@ export class ActionRunner {
   /** Begin an action. Returns false (and changes nothing) if another action is still running. */
   start(def: ActionDef, hooks: ActionHooks = {}, reduced = false): boolean {
     if (this.locked) return false;
-    this.def = def; this.hooks = hooks; this.tl = buildTimeline(def, reduced);
+    this.def = def; this.hooks = hooks; this.tl = buildTimeline(def, reduced, this.speed);
     this.t = 0; this.walkT = 0; this.beatFired = false; this.phase = 'walking'; return true;
   }
   /** The player reached the stand-point: start the pose sequence. */
