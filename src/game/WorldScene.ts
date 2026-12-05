@@ -17,6 +17,11 @@ import { podSleep, sleepRefusal } from '../core/sleeppod';
 import { MACHINE_STAND, buildRepairArt, type RepairArt } from './repairs';
 import { dishProblem, isDishBroken } from '../core/dish';
 import { stockOf } from '../core/inventory';
+import { roverFixed, roverProblem, stormOver } from '../core/roverfix';
+import { buildTrailArt, type TrailArt } from './trailart';
+import { buildRoverPup, type RoverPup } from './roverpup';
+import { TRUCK_TRACK } from '../core/trail';
+import { canEnter } from '../core/truck';
 import { emptyHands, pickUp, putDown, plantProblem, wateringProblem, pumpProblem, machineProblem, brokenKitchenMachine, isBroken, MACHINE_NAMES, type MachineId, harvestProblem, readyBeds, HARVEST_NEED_FREE_HANDS, STORE_ONLY_FOOD_BIN, NEED_SPRINKLER_MSG, PROP_NAMES, type Hands } from '../core/inventory';
 import { drawPlayer, playAction, stepAction } from './actions';
 import { playCooking } from './kitchen-actions';
@@ -330,7 +335,7 @@ export class WorldScene extends Phaser.Scene {
   doAct() {
     const z = this.curZone; if (!z || UI.blocking() || this.busy || this.acting || this.action.locked || this.climb) return; sfx.click();
     const h = this.host;
-    ({ truck: () => (this.inTruck ? this.exitTruck() : this.enterTruck()), microscope: () => this.microscopeAct(), comms: () => this.commsAct(), dish: () => this.repairDish(), ice: () => this.iceAct(), intake: () => this.intakeAct(), pump: () => this.pumpAct(), lever: () => this.leverAct(), pod: () => this.podAct(), wiki: () => this.wikiAct(), chess: () => this.tableAct('chess'), checkers: () => this.tableAct('checkers'), farm: () => this.farmAct(),  ls: () => openLs(h), solar: () => this.solarAct(h), control: () => openControl(h), sick: () => openCrew(h), kitchen: () => this.kitchenAct(), hatch: () => this.state().ep ? this.hatchAct() : this.serveMeal(), suit: () => this.suitAct(), bands: () => this.pullBands(), bike: () => openGym(h, 'bike'), rower: () => openGym(h, 'rower'), lab: () => openLab(h), bath: () => openBath(h), rover: () => (this.state().buildings.includes('rover_bay') ? openRover(h) : openRoverLocked(h)), cave: () => (this.state().flags.cave_unlocked ? openCave(h) : openCaveLocked(h)), ...Object.fromEntries(PROP_RACKS.map(r => [r.zone, () => this.useRack(r.zone)])), ...Object.fromEntries(STORAGE_BINS.map(b => [binZoneId(b.id), () => this.openBin(binZoneId(b.id))])) } as Record<string, () => void>)[z]?.();
+    ({ truck: () => (this.inTruck ? this.exitTruck() : this.enterTruck()), microscope: () => this.microscopeAct(), comms: () => this.commsAct(), dish: () => this.repairDish(), ice: () => this.iceAct(), intake: () => this.intakeAct(), pump: () => this.pumpAct(), lever: () => this.leverAct(), pod: () => this.podAct(), wiki: () => this.wikiAct(), chess: () => this.tableAct('chess'), checkers: () => this.tableAct('checkers'), farm: () => this.farmAct(),  ls: () => openLs(h), solar: () => this.solarAct(h), control: () => openControl(h), sick: () => openCrew(h), kitchen: () => this.kitchenAct(), hatch: () => this.state().ep ? this.hatchAct() : this.serveMeal(), suit: () => this.suitAct(), bands: () => this.pullBands(), bike: () => openGym(h, 'bike'), rower: () => openGym(h, 'rower'), lab: () => openLab(h), bath: () => openBath(h), rover: () => this.roverAct(h), cave: () => (this.state().flags.cave_unlocked ? openCave(h) : openCaveLocked(h)), ...Object.fromEntries(PROP_RACKS.map(r => [r.zone, () => this.useRack(r.zone)])), ...Object.fromEntries(STORAGE_BINS.map(b => [binZoneId(b.id), () => this.openBin(binZoneId(b.id))])) } as Record<string, () => void>)[z]?.();
   }
   // Step 6a: with a seed packet in hand, E walks to the nearest empty bed and plants it (crouch animation). Otherwise the farm panel opens
   // (water / harvest) and, if a bed is empty, a toast says what to hold.
@@ -475,6 +480,46 @@ export class WorldScene extends Phaser.Scene {
         end(); if (why()) return;
         void this.run('repair_dish', { part: 'spare_part' }); // act() runs synchronously inside run()
         if (!isDishBroken(s)) { putDown(this.held, 'spare_part'); sfx.wrench(); sparkle(this, world.player.x - 22, world.player.y - 24); world.pop(world.player.x, world.player.y - 48, 'Dish repaired', '#8cffc6'); }
+      },
+      onDone: end, onAbort: end,
+    });
+    this.repairMs = 0;
+  }
+  // Rover pup + dust and tracks. A fixed rover follows you outside and goes back to researching when you go in (core/roverDog.ts, game/roverpup.ts).
+  // The pup and the truck both leave tracks and a little dust (core/trail.ts, game/trailart.ts).
+  trails?: TrailArt; pup?: RoverPup; roverRing?: Phaser.GameObjects.Graphics;
+  tickMovers(s: ReturnType<WorldScene['state']>, dt: number) {
+    const reduced = prefersReducedMotion(), trails = (this.trails ??= buildTrailArt(this));
+    if (roverFixed(s)) {
+      world.roverArt?.setBroken?.(false);
+      const pup = (this.pup ??= buildRoverPup(this, trails, () => sfx.yip()));
+      pup.setVisible(true);
+      pup.update(dt, { player: { x: world.player.x, y: world.player.y }, outside: s.outside || this.inTruck, blocked: (x: number, y: number) => this.blockedAt(x, y) || !canEnter({ x: Math.floor(x / T), y: Math.floor(y / T) }) }, reduced); // never enters the base (same rule as the truck)
+    } else { world.roverArt?.setBroken?.(true); this.pup?.setVisible(false); }
+    if (this.truckMoving) trails.feed('truck', TRUCK_TRACK, this.truckPos.x, this.truckPos.y, dt, reduced);
+    trails.update(dt);
+  }
+  roverAct(h: Parameters<typeof openRoverLocked>[0]) {
+    const s = this.state();
+    if (s.buildings.includes('rover_bay')) { openRover(h); return; }                          // campaign mode keeps the old rover trip panel
+    if (roverFixed(s)) { this.pup?.cheer(); world.pop(world.player.x, world.player.y - 48, 'The rover wiggles', '#8ceaff'); return; }
+    if (stormOver(s) && this.held.item === 'spare_part') { this.repairRover(); return; }       // repairRover explains why if it cannot start yet
+    openRoverLocked(h);
+  }
+  // The rover repair: the same kneel-and-spark pattern as the dish. At the LAST step act('repair_rover') spends the energy and one part and the rover becomes the pup.
+  repairRover() {
+    const s = this.state(), why = () => roverProblem(s, this.held.item === 'spare_part', stockOf(s, 'parts')), bad = why(); if (bad) { toast(`<b>${bad}</b>`, { kind: 'warn' }); sfx.warn(); return; }
+    this.repairBeat = Math.max(1, buildTimeline(ACTION_DEFS.repair_rover, prefersReducedMotion()).beatAt);
+    const ring = (this.roverRing ??= this.add.graphics().setDepth(24 * 32));
+    const draw = (p: number | null) => { ring.clear(); if (p === null) return; const cx = 33 * 32 + 46, cy = 21 * 32 + 53 - 26, a0 = -Math.PI / 2; ring.lineStyle(3, 0x143a56, 0.9); ring.beginPath(); ring.arc(cx, cy, 8, 0, Math.PI * 2); ring.strokePath(); ring.lineStyle(3, 0x8ceaff, 1); ring.beginPath(); ring.arc(cx, cy, 8, a0, a0 + Math.PI * 2 * Math.max(0.001, Math.min(1, p))); ring.strokePath(); };
+    const end = () => { this.repairMs = -1; draw(null); };
+    this.ringFn = draw;
+    playAction(this, 'repair_rover', {
+      stand: { x: 34.5 * 32, y: 23.6 * 32 }, face: 'right',
+      onBeat: () => {
+        end(); if (why()) return;
+        void this.run('repair_rover', { part: 'spare_part' }); // act() runs synchronously inside run()
+        if (roverFixed(s)) { putDown(this.held, 'spare_part'); sfx.wrench(); sparkle(this, world.player.x - 22, world.player.y - 24); world.pop(world.player.x, world.player.y - 48, 'Rover repaired', '#8cffc6'); }
       },
       onDone: end, onAbort: end,
     });
@@ -765,6 +810,7 @@ export class WorldScene extends Phaser.Scene {
     { const ls = pickLifeSupportState(s); world.lifeArt?.update(ls.o2On, ls.waterOn, s.res.o2, s.res.water, t, prefersReducedMotion()); } // Step 26b
     world.dishArt?.update(isDishBroken(s), t, prefersReducedMotion()); // Step 26c
     world.roverArt?.update(t, prefersReducedMotion()); // Step 28c
+    this.tickMovers(s, dt); // rover pup, dust and tracks
     world.caveArt?.update(t, prefersReducedMotion()); // Step 28e
     { const tp = this.truckPos, key = tp.x.toFixed(1) + ',' + tp.y.toFixed(1) + ',' + tp.facing; if (key !== this.truckPlaced) { this.truckPlaced = key; world.truckArt?.setPlacement(tp.x, tp.y, tp.facing); } }
     world.truckArt?.update(t, { driving: this.inTruck && this.truckMoving, lamp: daylight(s.hour, envForSol(s.sol).dust).lamp, reduced: prefersReducedMotion() }); // Step 28g art, 28h driving

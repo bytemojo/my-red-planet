@@ -17,7 +17,7 @@ export function roverPose(nowMs: number, reduced = false): RoverPose {
   return { head, faultOn: ph < 0.45, glow: ph < 0.45 ? 1 - ph / 0.45 * 0.4 : 0 };
 }
 
-export interface RoverArt { /** Cheap to call every frame. */ update(nowMs: number, reduced?: boolean): void }
+export interface RoverArt { /** Cheap to call every frame. */ update(nowMs: number, reduced?: boolean): void; /** true = show the broken rover, false = hide it (it has been fixed and the pup took over) */ setBroken(v: boolean): void }
 
 export function buildRover(scene: Phaser.Scene): RoverArt {
   const X = ROVER.x, Y = ROVER.y, D = ROVER.depth;
@@ -68,13 +68,15 @@ export function buildRover(scene: Phaser.Scene): RoverArt {
   C(78, 24, 4, 0x24365a); C(78, 24, 2, 0xc9d5ea);
   L(78, 24, 88, 29, 4, 0x6f7f9c); L(88, 29, 91, 41, 3, 0x8d99b3); C(88, 29, 3, 0x24365a);
   C(91, 43, 4, 0x24365a); C(91, 43, 2.5, 0xb5c4dc); R(90, 46, 2, 6, 0xc9d5ea); R(90, 51, 2, 1, 0x050403);
-  bakeStatic(scene, st);
+  const stat = bakeStatic(scene, st);
   // dynamic layer: camera head and the fault light
   const dy = scene.add.graphics().setDepth(D + 1);
   const glow = scene.add.graphics().setDepth(D + 2).setBlendMode(1 as unknown as Phaser.BlendModes); // ADD
-  let last = '';
+  let last = '', brokenOn = true;
   return {
+    setBroken(v) { if (v === brokenOn) return; brokenOn = v; stat.setVisible(v); dy.setVisible(v); glow.setVisible(v); if (!v) { dy.clear(); glow.clear(); } last = ''; },
     update(nowMs, reduced = false) {
+      if (!brokenOn) return;
       const p = roverPose(nowMs, reduced);
       const key = `${Math.round(p.head * 6)}|${p.faultOn ? Math.round(p.glow * 5) : -1}`;
       if (key === last) return; last = key;

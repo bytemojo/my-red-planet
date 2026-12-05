@@ -37,7 +37,7 @@ export const CROPS: Record<CropId, { name: string; sols: number; food: number; u
 export const ACTION_ENERGY = {
   plant: 3, water: 4, harvest: 3, clean_panels: 12, talk: 1, build: 15, explore: 20,
   cave_explore: 20, cave_excavate: 25, cave_pressurize: 15, cave_shield: 15, request_shipment: 5, feed: 6,
-  check: 1, suit: 1, answer: 0, panels: 4, repair_watering: 12, repair_machine: 10, repair_dish: 12, fix_panels: 18, ice_chip: 8, ice_pour: 0,
+  check: 1, suit: 1, answer: 0, panels: 4, repair_watering: 12, repair_machine: 10, repair_dish: 12, repair_rover: 12, david_talk: 3, fix_panels: 18, ice_chip: 8, ice_pour: 0,
   workout: 0, study_plants: 8, cook_serve: 6, serve_tray: 0, aoki_talk: 3, watering_mode: 0, // workout energy depends on the machine (core/gym.ts)
 } as const;
 

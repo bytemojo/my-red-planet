@@ -162,6 +162,7 @@ export const sfx = {
   wipe: () => { for (let i = 0; i < 3; i++) burst({ d: 0.28, f0: i % 2 ? 4200 : 2200, f1: i % 2 ? 2200 : 4200, q: 0.9, v: 0.07, delay: i * 0.3, attack: 0.1 }); bell(2637, 0.35, 0.03, 0.95); },
   servo: (secs = 0.9) => { const d = Math.min(3, secs); sweep(110, 330, d, 'sawtooth', 0.025); sweep(90, 50, 0.15, 'sine', 0.13, d); },
   lever: () => { for (let i = 0; i < 3; i++) beep(1100 - i * 120, 0.02, 'square', 0.03, i * 0.07); sweep(120, 60, 0.18, 'sine', 0.15, 0.24); },
+  yip: () => { sweep(700, 1100, 0.08, 'square', 0.04); sweep(950, 1500, 0.07, 'square', 0.035, 0.1); }, // the rover pup's little happy yip
   wrench: () => { for (let i = 0; i < 5; i++) { beep(1500 + (i % 2) * 300, 0.02, 'square', 0.03, i * 0.09); burst({ d: 0.03, f0: 3000, q: 1, v: 0.04, delay: i * 0.09 }); } bell(1319, 0.5, 0.05, 0.5); },
   suit: () => { burst({ d: 0.35, f0: 3800, q: 0.6, v: 0.08, attack: 0.02 }); beep(1900, 0.02, 'square', 0.035, 0.4); burst({ d: 0.5, f0: 6000, type: 'highpass', q: 0.5, v: 0.04, delay: 0.55 }); },
   pod: () => { burst({ d: 0.7, f0: 5000, f1: 2500, type: 'highpass', q: 0.5, v: 0.06 }); sweep(330, 165, 1.0, 'sine', 0.04, 0.3); },

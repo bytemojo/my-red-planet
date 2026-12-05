@@ -7,6 +7,8 @@ import { clamp, caveTotal, flagNum, hasBuilding, addLog } from './util';
 import { poll, rollEvent } from './director';
 import { hungryRefusal, talkLine } from '../story/crew';
 import { aokiTalk } from '../story/aoki';
+import { davidTalk } from '../story/david';
+import { fixRover, roverProblem, roverRepairCost, stormOver } from './roverfix';
 import { unlockDiscovery } from '../story/discoveries';
 import { CAVERN_NEEDED, CREW_LIFE } from './constants';
 import { cookServe, serveTray } from './meals';
@@ -203,7 +205,7 @@ const done = (msg: string): ActionResult => ({ ok: true, msg });
 
 const LAB_PLANT_BOOST = 8; // game model: catching plant disease early in the lab
 export function act(s: GameState, name: ActionName, arg?: { plot?: string; crop?: CropId; crew?: CrewId; choice?: string; building?: string; verb?: string; system?: SystemId; machine?: string; tray?: string; packet?: CropId; tool?: string; part?: string; held?: string; topic?: string; mode?: WateringMode }): ActionResult {
-  const cost = ACTION_ENERGY[name];
+  const cost = name === 'repair_rover' ? roverRepairCost(s) : ACTION_ENERGY[name];
   const env = envFor(s);
   if (s.pending) return fail('Finish the conversation first.');
   if (s.energy < cost) return fail('Too tired. Sleep to refill your energy.');
@@ -335,6 +337,22 @@ export function act(s: GameState, name: ActionName, arg?: { plot?: string; crop?
       if (arg.choice !== undefined && !s.crewChats[arg.crew]) s.crewChats[arg.crew] = { sol: s.sol, choice: arg.choice === '0' ? 0 : 1 };
       const t = talkLine(s, arg.crew); crewTalked(s, arg.crew, t.gained); spend(); checkProgress(s);
       return done(t.line);
+    }
+    case 'repair_rover': { // the rover pup: after the storm, David has talked you through it, spare part in hand, outside. One part and some energy (less with David's help).
+      const why = roverProblem(s, arg?.part === 'spare_part', stockOf(s, 'parts')); if (why) return fail(why);
+      s.flags.stock_parts = stockOf(s, 'parts') - 1; s.energy -= roverRepairCost(s); fixRover(s); checkProgress(s);
+      return done('Rover repaired. It wiggles its antenna at you.');
+    }
+    case 'david_talk': { // the engineer's rover topics (story/david.ts). Hearts are David's hearts.
+      if (arg?.choice !== '0' && arg?.choice !== '1') return fail('Choose one of the replies.');
+      if (!stormOver(s)) return fail('David will talk about the rover after the storm.');
+      if (isHungry(s, s.crew.david)) return fail(hungryRefusal('david'));
+      if (s.ep && flagNum(s, 'tmp_chats') >= EP.CHATS_PER_SOL) return fail(`You have used today's ${EP.CHATS_PER_SOL} intercom chats. The crew needs to rest. Try again tomorrow.`);
+      const t = davidTalk(s, arg.topic ?? '', arg.choice === '0' ? 0 : 1);
+      if (!t.ok) return fail(t.msg);
+      if (s.ep) s.flags.tmp_chats = flagNum(s, 'tmp_chats') + 1;
+      crewTalked(s, 'david', t.heart); spend(); checkProgress(s);
+      return done(t.msg);
     }
     case 'aoki_talk': {
       if (arg?.choice !== '0' && arg?.choice !== '1') return fail('Choose one of the replies.');

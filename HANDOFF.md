@@ -1,5 +1,14 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-05): rover pup patch applied
+**Status: patch applied; `npm run check` passes (63 test files, 776 passed, 1 skipped, type-check and production build).**
+- Applied `mrp-chunk6-patch.zip`: David's three post-storm rover conversations, rover repair rules, a friendly rover-pup follower, and rover/truck dust and tracks.
+- Corrected the guided repair energy check so David's 8-energy discount is usable with exactly 8 energy; added exact-cost and one-short regression tests.
+- Browser smoke on the local Vite app reached gameplay and showed David's rover-topic list after the storm.
+- **Untested:** the full rover repair walk/animation and pup movement in the real scene, physical-device feel, and human audio check.
+- `git diff --check` passes. The build retains the existing Vite warning about `src/ui/quiz.ts` being both dynamically and statically imported.
+- **Next:** browser-play the rover repair and follow behavior; then continue the remaining handoff queue.
+
 ## Latest session (2026-12-04): supplied update archive applied
 **Status: update applied and verified. `npm run check` passes (59 test files, 739 passed, 1 skipped, type-check and production build); local browser zoom smoke passes.**
 - Pushed commit `c8590d9` to `origin/master`.

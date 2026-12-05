@@ -11,6 +11,8 @@ import { BOTANIST, isHungry, mood } from '../core/crewlife';
 import { showStartQuiz } from '../core/quiz';
 import { hasBank } from '../story/quizbank';
 import { AOKI_ENERGY_NOTE, AOKI_TOPICS, aokiChoice, aokiHint, aokiHeartEarnedToday, aokiTopic } from '../story/aoki';
+import { DAVID_ENERGY_NOTE, DAVID_TOPICS, davidBriefed, davidChoice, davidHeartEarnedToday, davidTopic } from '../story/david';
+import { roverStateText, stormOver } from '../core/roverfix';
 import { SYSTEM_NAME, lockedIn } from '../core/episode';
 import { openWiki, staticText } from './episode';
 import { openJournal } from './journal';
@@ -19,7 +21,7 @@ import type { SystemId } from '../core/types';
 import { GYM, MACHINES, workoutsToday, type Machine } from '../core/gym';
 import { alertFor, ALERT_LABEL } from '../core/episode';
 import { RATION_SOLS_START } from '../core/constants';
-import { ROVER_LOCKED_TITLE } from '../story/rover';
+import { ROVER_LOCKED_TEXT, ROVER_LOCKED_TITLE } from '../story/rover';
 import { CAVE_LOCKED_TEXT, CAVE_LOCKED_TITLE } from '../story/cave';
 import { roverBodyHtml } from './rovercard';
 import { nowNext, systemCards } from '../story/controlcards';
@@ -151,7 +153,7 @@ export function openRover(host: Host) {
 }
 // Step 28d: the parked, broken rover. A LOCKED state: only the story text and 3 NASA article links (magnifier). No action button, so nothing fake.
 export function openRoverLocked(host: Host) {
-  panel('inspect', host, () => `<div class="holo-panel rover-card">${head('base', ROVER_LOCKED_TITLE)}<div class="panel-body">${roverBodyHtml(esc)}</div></div>`, () => {});
+  panel('inspect', host, () => `<div class="holo-panel rover-card">${head('base', ROVER_LOCKED_TITLE)}<div class="panel-body">${roverBodyHtml(esc, roverStateText(host.state(), ROVER_LOCKED_TEXT))}</div></div>`, () => {});
 }
 // Step 28e: the cave entrance before the story unlocks it. One line, no action button (nothing fake).
 export function openCaveLocked(host: Host) {
@@ -233,6 +235,21 @@ function aokiTopicView(s: GameState, topicId: string, note: string): string {
     : `${note ? `<p class="why aoki-note" role="status">${esc(note)}</p>` : ''}<button class="holo-btn amber" data-do="tback">BACK TO TOPICS</button>`;
   return `<div class="holo-panel chat-panel">${head('crew', c.name)}<div class="panel-body"><div class="chat-profile">${crewPortrait(BOTANIST)}<span><b>${esc(t.title)}</b><div class="hearts">${heartsHtml(s, BOTANIST)}</div></span></div><div class="chat-thread">${thread}</div>${foot}</div></div>`;
 }
+// The engineer's rover talk (story/david.ts): same layout as the botanist's topics, the hearts are David's hearts.
+function davidTopicList(s: GameState): string {
+  if (!stormOver(s)) return '';
+  const c = CREW.david, rows = DAVID_TOPICS.map(t => `<button class="holo-btn small aoki-topic ${davidChoice(s, t.id) !== null ? 'done' : ''}" data-do="dtopic|${t.id}">${davidChoice(s, t.id) !== null ? '✓ ' : ''}${esc(t.title)}</button>`).join('');
+  return `<div class="aoki-topics"><b>ASK ${esc(c.name.split(' ')[0].toUpperCase())} ABOUT THE ROVER…</b><p class="why">${davidBriefed(s) ? 'David has talked you through the repair.' : 'Talk to David and he will walk you through fixing the rover.'} ${DAVID_ENERGY_NOTE} The first new topic each Sol earns a heart.${davidHeartEarnedToday(s) ? ' (Today\'s heart is already earned.)' : ''} With 2 hearts he guides your hands, so the repair costs less energy.</p><div class="aoki-list">${rows}</div></div>`;
+}
+function davidTopicView(s: GameState, topicId: string, note: string): string {
+  const t = davidTopic(topicId)!, c = CREW.david, ch = davidChoice(s, topicId);
+  const thread = `<div class="chat-bubble them"><b>${esc(c.name)}</b><p>${esc(t.prompt)}</p></div>` + (ch === null ? '' :
+    `<div class="chat-bubble me"><p>${esc(t.choices[ch])}</p></div><div class="chat-bubble them"><b>${esc(c.name)}</b><p>${esc(t.replies[ch])}</p><div class="chat-fact">${esc(t.fact)}</div></div>`);
+  const foot = ch === null
+    ? `<div class="chat-choices"><button class="holo-btn" data-do="dtalk|0">${esc(t.choices[0])}</button><button class="holo-btn" data-do="dtalk|1">${esc(t.choices[1])}</button></div><p class="why">${DAVID_ENERGY_NOTE}</p>`
+    : `${note ? `<p class="why aoki-note" role="status">${esc(note)}</p>` : ''}<button class="holo-btn amber" data-do="tback">BACK TO TOPICS</button>`;
+  return `<div class="holo-panel chat-panel">${head('crew', c.name)}<div class="panel-body"><div class="chat-profile">${crewPortrait('david')}<span><b>${esc(t.title)}</b><div class="hearts">${heartsHtml(s, 'david')}</div></span></div><div class="chat-thread">${thread}</div>${foot}</div></div>`;
+}
 const hungry0 = (s: GameState, id: CrewId) => isHungry(s, s.crew[id]);
 // Step 27d: the yellow START QUIZ button, right of the crew name; only today's caller shows it.
 const startQuiz = (s: GameState, id: CrewId) => showStartQuiz(s, id, hasBank(id), isHungry(s, s.crew[id])) ? `<button class="qz-start" data-do="quiz|${id}">START QUIZ</button>` : '';
@@ -245,6 +262,7 @@ export function openCrew(host: Host) {
       return `<div class="holo-panel">${head('crew', 'Incoming call')}<div class="panel-body"><p class="why">The intercom is ringing. Who is calling?</p>${rows}</div></div>`;
     }
     if (chat === BOTANIST && topic && aokiTopic(topic)) return aokiTopicView(s, topic, topicNote);
+    if (chat === 'david' && topic && davidTopic(topic)) return davidTopicView(s, topic, topicNote);
     if (chat) {
       const chatId = chat, c = CREW[chatId], saved = s.crewChats[chatId], hearts = Array.from({ length: 5 }, (_, i) => `<span class="${i < Math.min(5, s.crew[chatId].friendship) ? '' : 'off'}">♥</span>`).join('');
       const messages = hungry0(s, chatId) && !saved
@@ -256,7 +274,7 @@ export function openCrew(host: Host) {
       const choices = hungry && !saved ? '' : !saved
         ? `<div class="chat-choices"><button class="holo-btn" data-do="reply|0">${esc(c.chat.choices[0])}</button><button class="holo-btn" data-do="reply|1">${esc(c.chat.choices[1])}</button></div>`
         : `<button class="holo-btn amber" data-do="back">BACK TO INTERCOM</button>`;
-      return `<div class="holo-panel chat-panel">${head('crew', c.name)}<div class="panel-body"><div class="chat-profile">${crewPortrait(chatId)}<span><b>${esc(c.role)}</b><div class="hearts">${hearts}</div></span>${startQuiz(s, chatId)}</div><div class="chat-thread">${messages}</div>${choices}${chatId === BOTANIST && !isHungry(s, s.crew[chatId]) ? aokiTopicList(s) : ''}${hungry && !saved ? '<button class="holo-btn amber" data-do="back">BACK TO INTERCOM</button>' : ''}</div></div>`;
+      return `<div class="holo-panel chat-panel">${head('crew', c.name)}<div class="panel-body"><div class="chat-profile">${crewPortrait(chatId)}<span><b>${esc(c.role)}</b><div class="hearts">${hearts}</div></span>${startQuiz(s, chatId)}</div><div class="chat-thread">${messages}</div>${choices}${chatId === BOTANIST && !isHungry(s, s.crew[chatId]) ? aokiTopicList(s) : ''}${chatId === 'david' && !isHungry(s, s.crew[chatId]) ? davidTopicList(s) : ''}${hungry && !saved ? '<button class="holo-btn amber" data-do="back">BACK TO INTERCOM</button>' : ''}</div></div>`;
     }
     const rows = (Object.keys(CREW) as CrewId[]).map(id => {
       const c = s.crew[id], hearts = Array.from({ length: 5 }, (_, i) => `<span class="${i < Math.min(5, c.friendship) ? '' : 'off'}">♥</span>`).join('');
@@ -266,7 +284,7 @@ export function openCrew(host: Host) {
     const meals = `<div class="meal-history"><b>LAST MEALS</b>${hist ? `<ul>${hist}</ul>` : '<p class="why">No trays served yet. Skipped meals make everyone hungrier, slowly.</p>'}</div>`;
     const left = s.ep ? ` Chats left today: <b>${Math.max(0, EP.CHATS_PER_SOL - Number(s.flags.tmp_chats || 0))}</b> of ${EP.CHATS_PER_SOL} (the crew needs rest).` : '';
     return `<div class="holo-panel">${head('crew', over ? 'Crew Quarters' : 'Sick Bay Intercom')}<div class="panel-body"><p class="why">${over ? 'The crew is well again.' : 'Everyone is quarantined. Use the wall intercom to send a message.'} A chat costs ${ACTION_ENERGY.talk} energy and cheers people up. Hungry crew need a meal from the hatch.${left}</p>${rows}${meals}</div></div>`;
-  }, c => { if (c[0] === 'talk') { chat = c[1] as CrewId; } else if (c[0] === 'reply' && chat) { host.run('talk', { crew: chat, choice: c[1] }); } else if (c[0] === 'topic' && chat === BOTANIST && aokiTopic(c[1])) { topic = c[1]; topicNote = ''; } else if (c[0] === 'atalk' && chat === BOTANIST && topic) { const h0 = host.state().crew[BOTANIST].friendship; host.run('aoki_talk', { topic, choice: c[1] }); const h1 = host.state().crew[BOTANIST].friendship; topicNote = h1 > h0 ? '♥ +1 heart with ' + CREW[BOTANIST].name.split(' ')[0] + '.' : 'No new heart this time. Come back tomorrow.'; } else if (c[0] === 'tback') { topic = null; } else if (c[0] === 'back') { chat = null; topic = null; } else if (c[0] === 'answer') { UI.close('inspect'); host.run('answer', { crew: c[1] }); } else if (c[0] === 'quiz') { UI.close('inspect'); host.quiz(c[1] as CrewId); } });
+  }, c => { if (c[0] === 'talk') { chat = c[1] as CrewId; } else if (c[0] === 'reply' && chat) { host.run('talk', { crew: chat, choice: c[1] }); } else if (c[0] === 'topic' && chat === BOTANIST && aokiTopic(c[1])) { topic = c[1]; topicNote = ''; } else if (c[0] === 'atalk' && chat === BOTANIST && topic) { const h0 = host.state().crew[BOTANIST].friendship; host.run('aoki_talk', { topic, choice: c[1] }); const h1 = host.state().crew[BOTANIST].friendship; topicNote = h1 > h0 ? '♥ +1 heart with ' + CREW[BOTANIST].name.split(' ')[0] + '.' : 'No new heart this time. Come back tomorrow.'; } else if (c[0] === 'dtopic' && chat === 'david' && davidTopic(c[1])) { topic = c[1]; topicNote = ''; } else if (c[0] === 'dtalk' && chat === 'david' && topic) { const h0 = host.state().crew.david.friendship; host.run('david_talk', { topic, choice: c[1] }); const h1 = host.state().crew.david.friendship; topicNote = h1 > h0 ? '♥ +1 heart with David.' : 'No new heart this time. Come back tomorrow.'; } else if (c[0] === 'tback') { topic = null; } else if (c[0] === 'back') { chat = null; topic = null; } else if (c[0] === 'answer') { UI.close('inspect'); host.run('answer', { crew: c[1] }); } else if (c[0] === 'quiz') { UI.close('inspect'); host.quiz(c[1] as CrewId); } });
 }
 
 // ---------- Gym (Episode 1, pack Steps 5/9) ----------

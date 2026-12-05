@@ -16,7 +16,7 @@ import type { GameState } from './types';
 import type { PropId } from './inventory';
 
 export type ActionPose = 'reach' | 'crouch' | 'pour' | 'kneel' | 'pull' | 'carry' | 'suitup' | 'sleep';
-export type ActionId = 'ice_chip' | 'ice_pour' | 'pull_bands' | 'pick_up' | 'put_down' | 'cook_ready' | 'cook_hydrate' | 'cook_heat' | 'serve_tray' | 'open_bin' | 'use_screen' | 'sit_play' | 'plant_seed' | 'water_bed' | 'harvest_crop' | 'store_crop' | 'suit_up' | 'suit_off' | 'repair_pump' | 'pump_mode' | 'panel_lever' | 'pod_sleep' | 'clean_panels' | 'repair_machine' | 'repair_dish';
+export type ActionId = 'ice_chip' | 'ice_pour' | 'pull_bands' | 'pick_up' | 'put_down' | 'cook_ready' | 'cook_hydrate' | 'cook_heat' | 'serve_tray' | 'open_bin' | 'use_screen' | 'sit_play' | 'plant_seed' | 'water_bed' | 'harvest_crop' | 'store_crop' | 'suit_up' | 'suit_off' | 'repair_pump' | 'pump_mode' | 'panel_lever' | 'pod_sleep' | 'clean_panels' | 'repair_machine' | 'repair_dish' | 'repair_rover';
 
 /** One drawn frame of a pose, held for `ms` milliseconds. */
 export interface PoseStep { pose: ActionPose; frame: number; ms: number }
@@ -74,6 +74,8 @@ export const ACTION_DEFS: Record<ActionId, ActionDef> = {
   // Step 13b: the same kneel-and-spark repair for the comms console, microwave and heater.
   repair_machine: { id: 'repair_machine', label: 'Repair the machine', steps: [0, 1, 2, 3, 2, 3, 2, 3].map((frame, i) => ({ pose: 'kneel' as const, frame, ms: [240, 420, 420, 420, 420, 420, 420, 300][i] })), beatStep: 7, energy: 0 },
   // Step 14c: branch B, the same kneel-and-spark repair, outside at the dish. act('repair_dish') charges EP.DISH_REPAIR_ENERGY and one part at the beat.
+  // The rover repair after the storm: the same kneel-and-spark repair as the dish. act('repair_rover') charges the energy and one part at the beat.
+  repair_rover: { id: 'repair_rover', label: 'Repair the rover', steps: [0, 1, 2, 3, 2, 3, 2, 3].map((frame, i) => ({ pose: 'kneel' as const, frame, ms: [240, 420, 420, 420, 420, 420, 420, 300][i] })), beatStep: 7, energy: 0 },
   repair_dish: { id: 'repair_dish', label: 'Repair the dish', steps: [0, 1, 2, 3, 2, 3, 2, 3].map((frame, i) => ({ pose: 'kneel' as const, frame, ms: [240, 420, 420, 420, 420, 420, 420, 300][i] })), beatStep: 7, energy: 0 },
   // Step 21b: the ice run. ice_chip = kneel and chip at the candidate ice sheet (cyan shards, no heat); act('ice_chip') spends energy + suit air at the LAST step.
   // ice_pour = reach and tip the container into the water-maker intake; act('ice_pour') restarts the water maker at the beat.
