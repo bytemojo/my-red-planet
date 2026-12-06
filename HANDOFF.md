@@ -1,5 +1,31 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-06): four-second transmission and smoother typewriter
+**Validation: `npm run check` passes (70 test files, 846 passed, 1 skipped, type-check and production build). Owner approved pushing to master and deploying to Vercel.**
+- The incoming transmission now runs for 4 seconds: 3.2 seconds of dish scanning and “SEARCHING FOR SIGNAL...”, followed by 0.8 seconds of green “CONNECTED”, then the typewriter. Its paragraph nodes and caret are prepared before the signal timer; new-game startup yields two animation frames so the overlay can paint before Phaser initializes. The typewriter starts with its first character and reveals at most one new character per frame to prevent visible jumps after a slow frame.
+- Radio static plays during the search and a connection sound on link; neither was audibly checked.
+- Reworked the XP chip into a transparent, right-aligned bottom-right rank/XP label. Rank letters fill gold by current-rank progress; at rank-up, the old rank completes its fill before the new rank resets to grey. It shows on every gameplay entry (including Continue), fades after 10 seconds, and is hidden when an interaction prompt is present.
+- Browser smoke confirmed the signal order and that text begins after connection. The attached browser tab was hidden, so browser timer/animation throttling made it unsuitable for verifying exact foreground timing or smoothness; owner should review the local preview in a visible tab. Earlier browser smoke confirmed Continue displays the XP cue at the bottom-right, an active `#act` prompt hides it, and the 10-second cue fades then hides.
+- `git diff --check` passes. Existing Vite quiz-import and large-chunk warnings remain.
+- **Next:** owner tests the deployed opening and other UX changes in a visible browser, including audio by ear; adjust from feedback. The local browser automation tab was hidden and could not verify foreground typing smoothness.
+
+## Latest session (2026-12-06): smoothed the opening transmission
+**Status: local changes ready for owner testing; not committed or deployed. `npm run check` passes (70 test files, 845 passed, 1 skipped, type-check and production build).**
+- The opening typewriter now advances from accumulated frame deltas capped at 100 ms, preventing delayed browser frames from dumping several paragraphs at once.
+- Kept paragraph elements and text nodes in place rather than rebuilding the story HTML every frame; the caret remains visible while typing.
+- Added a regression test for capped progress after a long animation-frame stall. Browser smoke triggered the opening card and simulated a 1.2-second stall: text continued gradually (10 characters total), with no catch-up jump. The headless browser rendered slowly, so test the intro from a fresh Episode 1 start in the local preview as well.
+- `git diff --check` passes. The build retains the existing quiz-import and large-chunk warnings.
+- **Next:** owner tests the opening at `http://127.0.0.1:5173/`; gather UX feedback before any commit or deployment. The earlier chat, interaction, and lockdown changes remain uncommitted in the same worktree.
+
+## Latest session (2026-12-06): chat, interaction, and lockdown guidance
+**Status: changes are in the local worktree for owner UX testing; not committed or deployed. `npm run check` passes (70 test files, 844 passed, 1 skipped, type-check and production build).**
+- Fixed the saved Aiko conversation layout: the reply displays once, the chat can scroll, and “BACK TO INTERCOM” sits below the conversation on desktop and phone-sized layouts.
+- Added double-click routing for the game stage and suppressed the second pointer-up so a double-click does not trigger duplicate interactions. Double-clicking the visible E prompt was browser-verified to open the Sick Bay Intercom; direct double-click on a world object still needs a conclusive browser test.
+- During the storm lockdown, approaching the airlock now shows the locked-door message with one rotating indoor activity hint (microscope, gym, plants, or Astronaut Quiz), rather than repeatedly displaying collision toasts.
+- Added pure lockdown proximity/hint helpers and focused tests. The airlock guidance has not yet been reached and visually tested in the browser.
+- `git diff --check` passes. The production build still reports the existing quiz import/chunk-size warnings.
+- **Next:** owner tests the local preview at `http://127.0.0.1:5173/`; adjust from feedback, then commit/deploy only after owner approval. Preserve unrelated worktree items (`docs/playtest/tablet-game.png`, `sfx-preview/`, `src.zip`).
+
 ## Latest session (2026-12-05): fixed Reyes call overlay loop
 **Status: fixed and tested. `npm run check` passes (69 test files, 842 passed, 1 skipped, type-check and production build).**
 - The Captain Reyes ringing intercom indicator now hides whenever a dialogue or any other blocking overlay is open, instead of remaining on top of the screen.

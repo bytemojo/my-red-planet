@@ -20,6 +20,7 @@ import { masteryDetail, masteryLine, masteryScore } from './core/score';
 import { ICON } from './ui/icons';
 import { SNOWFLAKE_SVG, holidayAvailable, holidayOn, onHolidayChange, toggleHoliday } from './ui/holiday';
 import { initMarsLink } from './ui/mars-link';
+import { hideXpIntro, showXpIntro } from './ui/hud';
 // Every button gets a click sound. Quiz controls keep their own sounds.
 document.addEventListener('click', e => { const b = (e.target as Element | null)?.closest?.('button, .holo-btn, [role="button"]'); if (b && !(b as HTMLButtonElement).disabled && !b.closest('.aq')) sfx.click(); }, true);
 
@@ -28,11 +29,12 @@ let scene: WorldScene | null = null;
 const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
 if (coarse) document.body.classList.add('coarse');
 
-function start(sess: Session) {
+function start(sess: Session, showStartupXp = true) {
+  if (!showStartupXp) hideXpIntro();
   menuControls.hide();
   refreshTopButton();
   $('#touch-hint').hidden = !coarse;
-  if (game && scene) { game.loop.wake?.(); scene.loadSession(sess); return; }
+  if (game && scene) { game.loop.wake?.(); scene.loadSession(sess); if (showStartupXp) showXpIntro(); return; }
   game = new Phaser.Game({
     type: Phaser.AUTO, parent: 'phaser', backgroundColor: '#1c0d09', pixelArt: true, roundPixels: true,
     scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, render: { pixelArt: true, antialias: false, roundPixels: true }, audio: { noAudio: true },
@@ -43,8 +45,10 @@ function start(sess: Session) {
   const hook = (sc: WorldScene) => { scene = sc; sc.onMenu = toMenu; sc.onReplay = () => { const sun = sc.sess.state.ep?.sun; resetBonusProgress(); start(newSession(Math.floor(Math.random() * 99999) + 1, { mode: 'storm', sun })); toast('<b>New run.</b> Same storm, your choices can change.', { kind: 'good', ms: 4000 }); }; };
   game.events.once('ready', () => hook(game!.scene.getScene('World') as unknown as WorldScene));
   const wait = setInterval(() => { const sc = game?.scene.getScene('World') as unknown as WorldScene | undefined; if (sc) { hook(sc); clearInterval(wait); } }, 50);
+  if (showStartupXp) showXpIntro();
 }
 function toMenu() {
+  hideXpIntro();
   UI.stack.slice().forEach(id => UI.close(id)); $('#toasts').innerHTML = '';
   game?.loop.sleep?.(); menuControls.show(!!loadFromStorage()); refreshTopButton();
 }
@@ -55,7 +59,11 @@ initMenu({
     if (loadFromStorage() && !(await confirmOverwrite())) return;
     await showCreator();
     try { localStorage.removeItem('mrp.save.v1'); } catch { /* ignore */ }
-    resetBonusProgress(); start(newSession(Math.floor(Math.random() * 99999) + 1, { mode: 'storm', sun: chosenSun() })); void showOpeningCard();
+    resetBonusProgress();
+    const session = newSession(Math.floor(Math.random() * 99999) + 1, { mode: 'storm', sun: chosenSun() });
+    const opening = showOpeningCard();
+    requestAnimationFrame(() => requestAnimationFrame(() => start(session, false)));
+    void opening.then(showXpIntro);
   })(); },
 
   cont: () => { const s = loadFromStorage(); start(s ?? newSession(1)); },
@@ -143,8 +151,9 @@ const stage = $('#stage'), jb = $('#joy-base'), jk = $('#joy-knob');
 let tapX = 0, tapY = 0, dragged = false;
 stage.addEventListener('pointerdown', e => { if ((e.target as HTMLElement).closest('button') || UI.blocking()) return; tapX = e.clientX; tapY = e.clientY; dragged = false; if (e.pointerType === 'mouse') return; joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0; const r = stage.getBoundingClientRect(); jb.style.left = jk.style.left = e.clientX - r.left + 'px'; jb.style.top = jk.style.top = e.clientY - r.top + 'px'; jb.style.display = jk.style.display = 'block'; $('#touch-hint').hidden = true; try { stage.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
 stage.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - tapX, e.clientY - tapY) > 12) dragged = true; if (e.pointerId !== joy.id) return; let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy; const m = Math.hypot(dx, dy), R = 46; if (m > R) { dx *= R / m; dy *= R / m; } joy.x = dx / R; joy.y = dy / R; const r = stage.getBoundingClientRect(); jk.style.left = joy.ox - r.left + dx + 'px'; jk.style.top = joy.oy - r.top + dy + 'px'; });
-const joyEnd = (e: PointerEvent) => { if (!dragged && !(e.target as HTMLElement).closest('button')) scene?.tapAt(e.clientX, e.clientY, stage.getBoundingClientRect()); if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; jb.style.display = jk.style.display = 'none'; };
+const joyEnd = (e: PointerEvent) => { if (!dragged && e.detail !== 2 && !(e.target as HTMLElement).closest('button')) scene?.tapAt(e.clientX, e.clientY, stage.getBoundingClientRect()); if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; jb.style.display = jk.style.display = 'none'; };
 stage.addEventListener('pointerup', joyEnd); stage.addEventListener('pointercancel', joyEnd);
+stage.addEventListener('dblclick', e => { if (!(e.target as HTMLElement).closest('button') && !UI.blocking()) scene?.tapAt(e.clientX, e.clientY, stage.getBoundingClientRect(), true); });
 
 
 // Step 23b: offline support. The service worker (public/sw.js) caches this site's own files after the first visit. Production only, no network calls to other sites.

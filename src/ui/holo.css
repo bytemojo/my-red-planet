@@ -66,7 +66,7 @@ html[data-astronaut-quiz-open="1"] .sound-toggle{display:none}
 .fine{margin:0;font-size:13px;color:#7fa3b8;text-align:center;max-width:380px}
 .pause-panel{width:min(400px,100%)}.pause-panel .holo-btn svg{width:20px;height:20px}
 .crew-avatar{width:44px;height:44px;display:block;flex:none;border-radius:50%;border:1px solid rgba(57,217,255,.65);background:radial-gradient(circle at 50% 30%,rgba(57,217,255,.22),rgba(5,12,29,.9));object-fit:cover;object-position:center top;box-shadow:inset 0 0 12px rgba(57,217,255,.12)}
-.chat-panel{width:min(560px,100%)}.chat-profile{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid rgba(57,217,255,.22)}.chat-thread{display:flex;flex-direction:column;gap:9px;padding:14px 0;min-height:230px}.chat-bubble{max-width:88%;padding:10px 12px;border-radius:12px;font-size:17px}.chat-bubble p{margin:3px 0 0}.chat-bubble.them{align-self:flex-start;background:rgba(57,217,255,.13);border:1px solid rgba(57,217,255,.28);border-bottom-left-radius:2px}.chat-bubble.me{align-self:flex-end;background:rgba(255,179,64,.16);border:1px solid rgba(255,179,64,.32);border-bottom-right-radius:2px}.chat-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chat-fact{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:14px;color:var(--cyan)}.chat-saved{align-self:center;font:700 10px var(--font-display);letter-spacing:.08em;color:var(--green)}
+.chat-panel{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;min-height:0}.chat-panel .panel-body{min-height:0}.chat-profile{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid rgba(57,217,255,.22)}.chat-thread{display:flex;flex:0 0 auto;flex-direction:column;gap:9px;padding:14px 0;min-height:min(24vh,190px);max-height:min(42vh,340px);overflow-y:auto;overscroll-behavior:contain}.chat-bubble{max-width:88%;padding:10px 12px;border-radius:12px;font-size:17px}.chat-bubble p{margin:3px 0 0;overflow-wrap:anywhere}.chat-bubble.them{align-self:flex-start;background:rgba(57,217,255,.13);border:1px solid rgba(57,217,255,.28);border-bottom-left-radius:2px}.chat-bubble.me{align-self:flex-end;background:rgba(255,179,64,.16);border:1px solid rgba(255,179,64,.32);border-bottom-right-radius:2px}.chat-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chat-fact{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:14px;color:var(--cyan)}.chat-saved{align-self:center;font:700 10px var(--font-display);letter-spacing:.08em;color:var(--green)}
 /* Keep the pause control clear of the HUD's meter button. */
 #game #hud{padding-right:max(66px,calc(14px + env(safe-area-inset-right,0px)))}
 
@@ -842,11 +842,26 @@ body.no-air::after{content:'';position:fixed;inset:0;pointer-events:none;z-index
 .game-panel .ch-msg,.game-panel .ck-msg{min-height:2.4em;font-size:15px;line-height:1.2}
 .game-panel .holo-btn{min-height:44px;min-width:44px}
 
-/* Step 26a: typewriter caret */
+/* Step 26a: opening transmission and typewriter caret */
 .tw-caret{display:inline-block;width:.55em;height:1em;margin-left:2px;vertical-align:-.12em;background:var(--cyan,#39d9ff);animation:twblink .8s steps(1) infinite}
 @keyframes twblink{50%{opacity:0}}
 .holo-card .story{min-height:11em}
-@media (prefers-reduced-motion:reduce){.tw-caret{animation:none}}
+.op-signal{position:relative;isolation:isolate;display:flex;min-height:11em;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow:hidden;border:1px solid rgba(57,217,255,.55);background:repeating-linear-gradient(0deg,rgba(57,217,255,.035) 0 1px,transparent 1px 4px),rgba(2,8,22,.55);text-align:center;color:var(--cyan)}
+.op-signal::before{content:"";position:absolute;z-index:-1;inset:-30%;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(190,231,255,.18) 3px 4px,transparent 4px 7px);animation:op-static .12s steps(2) infinite}
+.op-signal::after{content:"";position:absolute;z-index:-1;left:0;right:0;top:-2px;height:2px;background:var(--cyan);box-shadow:0 0 12px 3px rgba(57,217,255,.65);animation:op-scan 1.25s linear infinite}
+.op-signal b{font:700 14px var(--font-display);letter-spacing:.18em;text-shadow:0 0 12px rgba(57,217,255,.7)}
+.op-signal small{font:500 11px var(--font-display);letter-spacing:.1em;color:#9ebaca}
+.op-signal-dish{position:relative;display:grid;width:54px;height:48px;place-items:center;color:var(--amber)}
+.op-signal-dish svg{width:42px;height:42px}
+.op-wave{position:absolute;left:34px;top:5px;width:13px;height:13px;border:1px solid var(--cyan);border-left-color:transparent;border-bottom-color:transparent;border-radius:50%;transform:rotate(45deg);opacity:0;animation:op-wave 1s ease-out infinite}
+.op-wave:nth-of-type(2){animation-delay:.5s}
+.op-signal.connected .op-signal-dish{color:var(--green);filter:drop-shadow(0 0 6px rgba(77,255,176,.65))}
+.op-signal.connected .op-signal-status{color:var(--green);text-shadow:0 0 8px rgba(77,255,176,.55)}
+.op-signal.connected .op-wave{border-color:var(--green);border-left-color:transparent;border-bottom-color:transparent;opacity:.8;animation:none;transform:rotate(45deg) scale(1.15)}
+@keyframes op-static{0%{transform:translate(0,0);opacity:.25}50%{transform:translate(1.5%,.5%);opacity:.8}100%{transform:translate(-1%,0);opacity:.35}}
+@keyframes op-scan{to{top:100%}}
+@keyframes op-wave{0%{transform:rotate(45deg) scale(.5);opacity:0}30%{opacity:.9}100%{transform:rotate(45deg) scale(1.7);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tw-caret,.op-signal::before,.op-signal::after,.op-wave{animation:none}.op-signal::before{opacity:.2}.op-signal::after{top:50%}.op-wave{opacity:.25;transform:rotate(45deg) scale(1)}}
 
 /* Step 27b: quiz screen. Crew cutout bottom-left on wide screens, small face chip on phones. */
 .quiz-overlay{z-index:60}
@@ -1044,17 +1059,15 @@ html[data-reduce="1"] .epm{transition:none}
   .pause-mastery{margin:0}.pause-mastery-icon{width:16px;height:16px}.pause-mastery-copy b{font-size:11px}.pause-mastery-copy small{font-size:11px}
 }
 
-/* Research rank and the next earned perk. Keep it out of the way of prompts and overlays. */
-.xp-chip{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:9;transform:translateX(-50%);width:min(250px,calc(100% - 28px));padding:8px 11px;border:1px solid rgba(57,217,255,.62);border-radius:4px;background:rgba(3,12,27,.88);color:var(--ice);box-shadow:0 0 16px rgba(57,217,255,.2);pointer-events:none;font-family:var(--font-body);font-size:12px}
-.xp-chip[hidden],#act:not([hidden])~#xp-chip{display:none}
-.xp-top,.xp-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.xp-top{font-family:var(--font-display);font-size:10px;letter-spacing:.1em}
-.xp-top span{color:var(--cyan)}
-.xp-top strong{color:var(--amber);font-size:11px;text-align:right}
-.xp-progress{height:5px;margin:6px 0;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}
-.xp-progress i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--cyan),#8af5ff);transition:width .25s ease}
-.xp-bottom{font-size:11px;color:#d4e5ef}
-.xp-bottom small{color:#9fc6dc;text-align:right}
-.xp-chip.max .xp-progress i{background:linear-gradient(90deg,var(--amber),#ffe89a)}
-@media(prefers-reduced-motion:reduce){.xp-progress i{transition:none}}
-html[data-reduce="1"] .xp-progress i{transition:none}
+/* Brief startup rank cue; interaction prompts always take its corner. */
+.xp-chip{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:9;display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:calc(100% - 28px);padding:0;border:0;background:transparent;color:#aab5bc;box-shadow:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.95));pointer-events:none;font-family:var(--font-body);font-size:12px;text-align:right;opacity:1;transition:opacity 1.8s ease}
+.xp-chip[hidden]{display:none!important}
+.xp-chip.xp-fading,.xp-chip.xp-blocked,#act:not([hidden])~#xp-chip{opacity:0}
+.xp-rank-line{display:flex;align-items:baseline;justify-content:flex-end;gap:8px}
+.xp-name-wrap{position:relative;display:inline-block}
+.xp-name,.xp-name-gold{font:700 12px var(--font-display);letter-spacing:.12em;text-transform:uppercase}
+.xp-name{color:#99a3aa}
+.xp-name-gold{position:absolute;inset:0;overflow:hidden;color:var(--amber);clip-path:inset(0 calc(100% - var(--xp-fill,0%)) 0 0);text-shadow:0 0 8px rgba(255,179,64,.55);transition:clip-path 1.2s ease}
+.xp-name-wrap.xp-rank-reset .xp-name-gold{transition:none}
+.xp-num{color:#c6d0d5;font:600 12px var(--font-display);letter-spacing:.04em}
+@media(prefers-reduced-motion:reduce){.xp-chip{transition:none}.xp-name-gold{transition:none}}

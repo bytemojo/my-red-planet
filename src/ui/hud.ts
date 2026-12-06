@@ -11,7 +11,7 @@ import { objective, objectiveTasks } from '../core/episode';
 import { tankLevel } from '../core/failure';
 import { pumpUsable, waterMeLabel } from '../core/watering';
 import { RESEARCH_ENERGY, getXp, nextRank, rankFor } from '../core/research';
-import { nextPerk, xpProgress } from '../core/perks';
+import { xpProgress } from '../core/perks';
 import { refreshEpHud, ringUpdate } from './episode';
 import { objectivesView } from '../story/objectives';
 import { ACTION_ENERGY, EP } from '../core/constants';
@@ -164,23 +164,77 @@ export function refreshHud(s: GameState) {
 }
 
 let xpBlocked = false;
+let xpIntroActive = false, xpIntroTimer = 0, xpFadeTimer = 0, xpFillFrame = 0, xpRankTransitionTimer = 0, latestXpPct = 0;
+let displayedXpRank = '';
+let latestXpProgress: ReturnType<typeof xpProgress> | null = null;
+export function hideXpIntro(): void {
+  window.clearTimeout(xpIntroTimer); window.clearTimeout(xpFadeTimer); window.clearTimeout(xpRankTransitionTimer);
+  if (xpFillFrame) cancelAnimationFrame(xpFillFrame);
+  xpIntroActive = false; xpBlocked = false; xpFillFrame = 0; xpRankTransitionTimer = 0; displayedXpRank = ''; latestXpProgress = null;
+  const chip = document.getElementById('xp-chip');
+  if (!chip) return;
+  chip.hidden = true; chip.classList.remove('xp-fading', 'xp-blocked'); chip.setAttribute('aria-hidden', 'true');
+  chip.querySelector('.xp-name-wrap')?.classList.remove('xp-rank-reset');
+}
+export function showXpIntro(): void {
+  const chip = document.getElementById('xp-chip'); if (!chip) return;
+  hideXpIntro();
+  xpIntroActive = true; chip.hidden = false; chip.classList.remove('xp-fading');
+  chip.setAttribute('aria-hidden', 'false');
+  const goldName = document.getElementById('xp-name-gold');
+  if (goldName) {
+    goldName.style.setProperty('--xp-fill', '0%');
+    xpFillFrame = requestAnimationFrame(() => {
+      xpFillFrame = 0;
+      if (xpIntroActive) goldName.style.setProperty('--xp-fill', `${latestXpPct}%`);
+    });
+  }
+  xpIntroTimer = window.setTimeout(() => chip.classList.add('xp-fading'), 10_000);
+  xpFadeTimer = window.setTimeout(hideXpIntro, 11_800);
+}
 export const setXpBlocked = (blocked: boolean) => {
   xpBlocked = blocked;
   const chip = document.getElementById('xp-chip');
-  if (chip && chip.hidden !== blocked) chip.hidden = blocked;
+  if (chip) {
+    chip.classList.toggle('xp-blocked', blocked);
+    chip.setAttribute('aria-hidden', String(!xpIntroActive || blocked));
+  }
 };
+function renderXpProgress(chip: HTMLElement, progress: ReturnType<typeof xpProgress>, updateFill = true) {
+  const name = $('#xp-name', chip), goldName = $('#xp-name-gold', chip), rankName = progress.rankName.replace('Space ', '').toUpperCase();
+  setText(name, rankName); setText(goldName, rankName);
+  displayedXpRank = rankName; latestXpPct = progress.pct; latestXpProgress = progress;
+  if (updateFill && !xpFillFrame) goldName.style.setProperty('--xp-fill', `${progress.pct}%`);
+  setText($('#xp-num'), progress.max ? `${progress.xp} XP · MAX` : `${progress.into} / ${progress.span} XP`);
+  chip.setAttribute('aria-label', progress.label); chip.title = progress.label;
+}
 function refreshXpChip(s: GameState) {
   const chip = document.getElementById('xp-chip'); if (!chip) return;
-  chip.hidden = xpBlocked;
+  chip.hidden = !xpIntroActive;
   const progress = xpProgress(getXp(s));
-  setText($('#xp-rank'), `RANK ${progress.rankNo}`);
-  setText($('#xp-name'), progress.rankName.replace('Space ', ''));
-  const fill = $('#xp-fill'), width = `${progress.pct}%`;
-  if (fill.style.width !== width) fill.style.width = width;
-  setText($('#xp-num'), progress.max ? `${progress.xp} XP · MAX` : `${progress.into} / ${progress.span} XP`);
-  const next = nextPerk(progress.xp), label = next ? `${progress.label} Next unlock: ${next.perk.name}.` : progress.label;
-  setText($('#xp-next'), next ? `Next: ${next.perk.name} · ${next.need} XP` : 'Top rank reached');
-  chip.setAttribute('aria-label', label); chip.title = label; chip.classList.toggle('max', progress.max);
+  const rankName = progress.rankName.replace('Space ', '').toUpperCase();
+  if (xpIntroActive && displayedXpRank && displayedXpRank !== rankName) {
+    latestXpProgress = progress; latestXpPct = progress.pct;
+    if (!xpRankTransitionTimer) {
+      $('#xp-name-gold', chip).style.setProperty('--xp-fill', '100%');
+      xpRankTransitionTimer = window.setTimeout(() => {
+        xpRankTransitionTimer = 0;
+        if (!xpIntroActive || !latestXpProgress) return;
+        const nameWrap = $('.xp-name-wrap', chip), goldName = $('#xp-name-gold', chip);
+        nameWrap.classList.add('xp-rank-reset');
+        renderXpProgress(chip, latestXpProgress, false);
+        goldName.style.setProperty('--xp-fill', '0%');
+        requestAnimationFrame(() => {
+          nameWrap.classList.remove('xp-rank-reset');
+          requestAnimationFrame(() => { if (xpIntroActive) goldName.style.setProperty('--xp-fill', `${latestXpPct}%`); });
+        });
+      }, 1300);
+    }
+    return;
+  }
+  renderXpProgress(chip, progress);
+  chip.classList.toggle('xp-blocked', xpBlocked);
+  chip.setAttribute('aria-hidden', String(!xpIntroActive || xpBlocked));
 }
 
 /** Step 28h: the truck energy bar, shown only while the explorer sits in the cab. Cheap to call every frame. */

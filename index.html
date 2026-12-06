@@ -118,11 +118,9 @@
       </div>
       <div id="joy-base"></div><div id="joy-knob"></div>
       <div id="touch-hint" hidden>Tap to walk · tap a station to use it</div>
-      <button id="act" hidden></button>
-      <div class="xp-chip" id="xp-chip" role="status" aria-live="polite" hidden>
-        <div class="xp-top"><span id="xp-rank">RANK 1</span><strong id="xp-name">Recruit</strong></div>
-        <div class="xp-progress" aria-hidden="true"><i id="xp-fill"></i></div>
-        <div class="xp-bottom"><span id="xp-num">0 / 25 XP</span><small id="xp-next">Next: Quick Hands</small></div>
+      <button id="act" type="button" aria-keyshortcuts="E" hidden></button>
+      <div class="xp-chip" id="xp-chip" role="img" aria-label="Recruit, 0 / 25 XP" aria-hidden="true" hidden>
+        <div class="xp-rank-line"><span class="xp-name-wrap"><span class="xp-name" id="xp-name">RECRUIT</span><span class="xp-name-gold" id="xp-name-gold" aria-hidden="true">RECRUIT</span></span><span class="xp-num" id="xp-num">0 / 25 XP</span></div>
       </div>
       <div id="toasts"></div>
       <div class="ep-bar" id="ep-bar" hidden>

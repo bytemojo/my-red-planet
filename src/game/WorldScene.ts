@@ -60,6 +60,7 @@ import { CREW_LIFE, FAIL } from '../core/constants';
 import { SPACE_MEALS } from '../core/meals';
 import type { Dir } from './pixelart';
 import { clamp, $, UI, flashMeter, warnFlash, head, optCard, overlay, runPending, showReport, showSimple, showStageResult, stageScore, toast, noticeCard, journalHtml, esc, chip } from '../ui/ui';
+import { lockdownHint, nearLockedAirlock } from '../core/lockdown';
 import { objectiveZones, pickRadarTarget } from '../core/radar';
 import { refreshHud, initHud, updateRadar, promptInfo, promptHtml, setXpBlocked } from '../ui/hud';
 import { openBath, openCave, openCaveLocked, openComms, openControl, openCrew, openFarm, openGym, openKitchen, openLab, openLs, openPumpMode, openRover, openRoverLocked, openSeedPicker, openSolar, type Host } from '../ui/panels';
@@ -89,7 +90,7 @@ export class WorldScene extends Phaser.Scene {
   inTruck = false; truckPos: TruckPos = { x: TRUCK_PARK.x, y: TRUCK_PARK.y, facing: 1 }; truckMoving = false; truckEmptyAt = -9999; truckPlaced = '';
   climb: { t0: number; dir: 'in' | 'out'; from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
   onReplay: () => void = () => {};
-  sealT = 0; alarmT = 0;
+  lockNear = false; lockHintIndex = 0; alarmT = 0;
   // Airlock (core/airlock.ts rules, game/airlock.ts art): two doors, a meter, a gust for anyone without a suit
   airlock: Airlock = newAirlock(); airlockArt?: AirlockArt; gustT = 0;
   // Action system (src/core/actions.ts + src/game/actions.ts): runner, held prop, current pose frame
@@ -148,10 +149,20 @@ export class WorldScene extends Phaser.Scene {
     if (tx >= 15 && tx <= 16) return py < 17.2 * T ? 'inside' : py < 19 * T ? 'chamber' : 'outside';
     return py >= 19 * T ? 'outside' : 'inside'; }
   blockedAt(px: number, py: number) { const tx = Math.floor(px / T), ty = Math.floor(py / T); if (tx < 0 || ty < 0 || tx >= W || ty >= H) return true;
-    if (ty >= 18 && tx >= 15 && tx <= 16 && this.sess && lockedIn(this.state())) { if (performance.now() - this.sealT > 2500) { this.sealT = performance.now(); toast('<b>Airlock sealed.</b> It opens when the storm has passed.', { kind: 'warn' }); sfx.warn(); } return true; } // storm lock
+    if (ty >= 18 && tx >= 15 && tx <= 16 && this.sess && lockedIn(this.state())) return true; // storm lock
     if (tx >= 15 && tx <= 16) { if (ty === 16 && innerBlocks(this.airlock)) return true; if (ty === 19 && outerBlocks(this.airlock)) return true; } // the airlock doors are solid until open
     return world.blocked[ty][tx]; }
   hit(x: number, y: number) { return this.blockedAt(x - 6, y - 3) || this.blockedAt(x + 6, y - 3) || this.blockedAt(x - 6, y + 1) || this.blockedAt(x + 6, y + 1); }
+  updateLockdownHint(s: GameState, px: number, py: number, blocking: boolean) {
+    if (!lockedIn(s)) { this.lockNear = false; return; }
+    if (blocking) return;
+    const near = nearLockedAirlock(px / T, py / T);
+    if (near && !this.lockNear) {
+      toast(`<b>Doors are locked until after the storm.</b><br>${esc(lockdownHint(this.lockHintIndex++))}`, { kind: 'warn', ms: 6500 });
+      sfx.warn();
+    }
+    this.lockNear = near;
+  }
 
   // ----- Host: what panels can ask the game to do -----
   host: Host = {
@@ -697,7 +708,7 @@ export class WorldScene extends Phaser.Scene {
   }
   // Called from the DOM stage so mouse, phone and tablet taps all share one
   // click-to-walk path. Tapping a marked station walks there, then opens it.
-  tapAt(clientX: number, clientY: number, bounds: DOMRect) {
+  tapAt(clientX: number, clientY: number, bounds: DOMRect, activate = false) {
     if (UI.blocking() || this.busy || !world.ready || this.action.locked || this.inTruck || this.climb) return; // in the cab you drive, you do not click-walk
     const cam = this.cameras.main;
     const sx = (clientX - bounds.left) * cam.width / bounds.width;
@@ -714,6 +725,7 @@ export class WorldScene extends Phaser.Scene {
         ? isSolarPanelTile(tx, ty)
         : objectHit(k, point.x, point.y); // Step 24b: only the object itself, never the whole room
       if (hitZone && this.zoneOk(k, s, s.outside === false)) {
+        if (activate && this.curZone === k) { this.doAct(); return; }
         const [mx, my] = MARKERS[k]; this.walkToPoint(new Phaser.Math.Vector2(mx * T, my * T), k, s); sfx.click(); return;
       }
     }
@@ -908,6 +920,7 @@ export class WorldScene extends Phaser.Scene {
     const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T), ins = this.inTruck || !!(world.inside[ty] && world.inside[ty][tx]); // Step 28h: the truck is a sealed cab, so the driver counts as inside (no suit needed, no suit hint)
     if (s.outside === ins) { s.outside = !ins; if (s.outside) { toast('<b>Outside!</b> Watch your meters.', { kind: 'warn' }); sfx.warn(); } else if (s.suitOn && !this.inTruck) { toast('<b>Inside.</b> Suit refilling.', { kind: 'good' }); sfx.ok(); } refreshHud(s); }
     music.location(s.outside || this.inTruck ? 'outdoor' : 'indoor');
+    this.updateLockdownHint(s, p.x, p.y, blocking);
     const away = s.outside || this.inTruck;
     const touching = away && !blocking && nearRock(isEdgeOrHill, p.x, p.y - 3, this.inTruck ? UNCHARTED_REACH.truck : UNCHARTED_REACH.walk);
     const outing = stepOuting(this.outing, away, touching); this.outing = outing.state;
@@ -984,7 +997,7 @@ export class WorldScene extends Phaser.Scene {
     if (!z && !blocking && s.outside && !this.inTruck) { const spot = this.nearGlint(p.x, p.y, 34); if (spot) { z = 'glint'; this.glintSpot = spot; } }
     this.setPrompt(z);
     world.glints?.update(t, (id: string) => spotDone(this.state(), id), prefersReducedMotion());
-    setXpBlocked(blocking || this.action.locked);
+    setXpBlocked(blocking || this.action.locked || !!z);
     if (z && z === this.autoActZone && !this.moveTarget && !blocking) {
       const answer = this.autoAnswerIntercom && z === 'sick';
       this.autoActZone = null; this.autoAnswerIntercom = false;

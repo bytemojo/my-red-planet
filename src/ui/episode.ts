@@ -5,7 +5,7 @@ import { $, UI, bindLearning, clamp, esc, head, learnButton, overlay } from './u
 import { settings, sfx } from './audio';
 import { fillName } from '../story/name';
 import { refreshObjectives } from './hud';
-import { charsShown } from '../core/typewriter';
+import { TYPE_CPS, advanceTypewriterTime, nextTypewriterChars } from '../core/typewriter';
 import { ALERT_LABEL, ARCHIVED_SUN, alertFor, baseEnergy, plantHealth, playerHunger } from '../core/episode';
 import { MAX_SCORE, MEASURE_LABELS, masteryDetail, masteryLine, masteryScore, WEIGHTS, bonusCount, bonusResults, computeScore, type MeasureId } from '../core/score';
 import { bestAndTip, consequenceLines } from '../story/consequences';
@@ -65,20 +65,82 @@ export const BACKSTORY = [
 export function showOpeningCard(): Promise<void> {
   return new Promise(res => {
     const full = BACKSTORY.join('\n'), reduced = reducedMotion();
-    const el = overlay('opening', `<div class="holo-panel holo-card">${head('base', 'EPISODE 1 · THE STORM', false)}<div class="panel-body"><div class="story" id="op-story" aria-label="${esc(BACKSTORY.join(' '))}"></div>
+    const searchMs = 3200, signalTotalMs = 4000;
+    const el = overlay('opening', `<div class="holo-panel holo-card">${head('base', 'EPISODE 1 · THE STORM', false)}<div class="panel-body">
+      <div class="op-signal searching" id="op-signal" role="status" aria-live="polite">
+        <span class="op-signal-dish" aria-hidden="true">${ICON.dish}<i class="op-wave"></i><i class="op-wave"></i></span>
+        <b>INCOMING TRANSMISSION...</b><small class="op-signal-status" id="op-signal-status">SEARCHING FOR SIGNAL...</small>
+      </div>
+      <div class="story" id="op-story" aria-label="${esc(BACKSTORY.join(' '))}" hidden></div>
       <p class="why">Tip: every choice costs something. Watch the three meters on the left and the space weather alert.</p>
       <div class="row" style="justify-content:flex-end;gap:8px"><button class="holo-btn small" id="op-skip" type="button">SKIP</button><button class="holo-btn primary" id="op-go" type="button">CONTINUE ▸</button></div></div></div>`);
-    const box = $('#op-story', el), skip = $('#op-skip', el); box.setAttribute('role', 'text');
-    const draw = (n: number) => { const parts = full.slice(0, n).split('\n'); box.innerHTML = parts.map((p, i) => `<p>${esc(p)}${i === parts.length - 1 && n < full.length ? '<span class="tw-caret" aria-hidden="true"></span>' : ''}</p>`).join(''); };
-    let raf = 0, t0 = 0, done = false;
-    const finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); draw(full.length); skip.hidden = true; document.removeEventListener('keydown', onKey, true); };
+    const signal = $('#op-signal', el), signalStatus = $('#op-signal-status', el), box = $('#op-story', el), skip = $('#op-skip', el);
+    box.setAttribute('role', 'text');
+    const paragraphs = BACKSTORY.map(text => {
+      const p = document.createElement('p'), node = document.createTextNode('');
+      p.appendChild(node);
+      box.appendChild(p);
+      return { text, p, node };
+    });
+    const caret = document.createElement('span');
+    caret.className = 'tw-caret';
+    caret.setAttribute('aria-hidden', 'true');
+    let rendered = -1;
+    const draw = (n: number) => {
+      if (n === rendered) return;
+      let offset = 0, active = paragraphs.length - 1;
+      for (let i = 0; i < paragraphs.length; i++) {
+        const paragraph = paragraphs[i];
+        const visible = paragraph.text.slice(0, Math.max(0, Math.min(paragraph.text.length, n - offset)));
+        if (paragraph.node.data !== visible) paragraph.node.data = visible;
+        if (n < offset + paragraph.text.length + (i < paragraphs.length - 1 ? 1 : 0)) { active = i; break; }
+        offset += paragraph.text.length + (i < paragraphs.length - 1 ? 1 : 0);
+      }
+      if (n < full.length) paragraphs[active].p.appendChild(caret);
+      else caret.remove();
+      rendered = n;
+    };
+    let raf = 0, searchTimer = 0, connectTimer = 0, lastFrame: number | null = null, elapsed = 0, visibleChars = 0, done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(searchTimer); window.clearTimeout(connectTimer);
+      cancelAnimationFrame(raf);
+      signal.hidden = true; box.hidden = false;
+      draw(full.length); skip.hidden = true;
+      document.removeEventListener('keydown', onKey, true);
+    };
     const onKey = () => { if (!done) finish(); };
-    const tick = (now: number) => { if (!t0) t0 = now; const n = charsShown(now - t0, full.length); draw(n); if (n >= full.length) finish(); else raf = requestAnimationFrame(tick); };
+    const tick = (now: number) => {
+      if (lastFrame !== null) elapsed = advanceTypewriterTime(elapsed, now - lastFrame);
+      lastFrame = now;
+      visibleChars = nextTypewriterChars(visibleChars, full.length, elapsed);
+      draw(visibleChars);
+      if (visibleChars >= full.length) finish(); else raf = requestAnimationFrame(tick);
+    };
     const leave = () => { sfx.ok(); finish(); UI.close('opening'); res(); };
+    const showConnected = () => {
+      if (done) return;
+      signal.classList.remove('searching'); signal.classList.add('connected');
+      signalStatus.textContent = 'CONNECTED';
+      sfx.ok();
+    };
+    const startTyping = () => {
+      if (done) return;
+      signal.hidden = true; box.hidden = false;
+      if (reduced) { finish(); return; }
+      elapsed = 1000 / TYPE_CPS; visibleChars = 1; lastFrame = performance.now();
+      draw(visibleChars); raf = requestAnimationFrame(tick);
+    };
     skip.onclick = () => { sfx.click(); finish(); };
+    signal.onclick = () => { if (!done) finish(); };
     box.onclick = () => { if (!done) finish(); };
     $('#op-go', el).onclick = leave;
-    if (reduced) finish(); else { draw(0); document.addEventListener('keydown', onKey, true); raf = requestAnimationFrame(tick); }
+    document.addEventListener('keydown', onKey, true);
+    draw(0);
+    sfx.static(searchMs / 1000);
+    searchTimer = window.setTimeout(showConnected, searchMs);
+    connectTimer = window.setTimeout(startTyping, signalTotalMs);
   });
 }
 
