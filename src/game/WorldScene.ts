@@ -62,7 +62,7 @@ import type { Dir } from './pixelart';
 import { clamp, $, UI, flashMeter, warnFlash, head, optCard, overlay, runPending, showReport, showSimple, showStageResult, stageScore, toast, noticeCard, journalHtml, esc, chip } from '../ui/ui';
 import { lockdownHint, nearLockedAirlock } from '../core/lockdown';
 import { objectiveZones, pickRadarTarget } from '../core/radar';
-import { refreshHud, initHud, updateRadar, promptInfo, promptHtml, setXpBlocked } from '../ui/hud';
+import { refreshHud, initHud, updateRadar, promptInfo, promptHtml, setXpBlocked, showXpReward } from '../ui/hud';
 import { openBath, openCave, openCaveLocked, openComms, openControl, openCrew, openFarm, openGym, openKitchen, openLab, openLs, openPumpMode, openRover, openRoverLocked, openSeedPicker, openSolar, type Host } from '../ui/panels';
 import { playWorkout } from '../ui/gym';
 import type { Machine } from '../core/gym';
@@ -368,7 +368,7 @@ export class WorldScene extends Phaser.Scene {
       stand: { x: (spot.x + 0.5) * T, y: (spot.y + 0.5) * T + 6 }, face: 'left',
       onBeat: () => {
         const result = collectSpot(s, spot); if (!result.ok) return;
-        sfx.ok(); sparkle(this, (spot.x + 0.5) * T, (spot.y + 0.5) * T - 8, 0xffffff); world.pop(world.player.x, world.player.y - 48, `+${result.xp} XP`, '#9dffb0');
+        sparkle(this, (spot.x + 0.5) * T, (spot.y + 0.5) * T - 8, 0xffffff); showXpReward(s, result.xp);
         if (result.rankUp) { sfx.done(); toast(`★ <b>New rank: ${esc(result.rankUp.name)}!</b> ${result.total} XP`, { kind: 'good', ms: 5000 }); }
         else if (result.newFact && result.fact) toast(`<b>${esc(result.fact.title)}.</b> ${esc(result.fact.text)} <i>(saved in your journal)</i>`, { kind: 'good', ms: 6500 });
         this.autosave();

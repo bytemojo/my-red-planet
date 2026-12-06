@@ -1,5 +1,13 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-06): glint XP reward animation
+**Status: XP changes are committed locally but not pushed or deployed. `npx tsc --noEmit` passes and `git diff --check` reports no whitespace errors. Full `npm run check` and `npm run build` are blocked by runner access denied while resolving Vite's config/ancestor directory. Browser, mobile-layout, and audio-by-ear checks remain untested.**
+- Collecting a glint now opens a compact pixel-font `+N XP` reward card using the programmed award, plays the existing pickup SFX, then moves and shrinks the card toward the bottom-corner XP chip. The chip is held visible above interaction prompts during the reward; rank progress updates to the earned total and its gold lettering fills.
+- The reward chip/card have narrow-screen styling and honor the saved/system reduced-motion preference. Existing prompt blocking resumes when the short reward display ends.
+- Removed the old duplicate world-text reward so collection has one XP presentation. The programmed sample rewards remain dust +2, rock/dune +3, crater +4, ice +5; distant spots +2.
+- Push was rejected with HTTP 403 because the configured GitHub identity `thelennyjohnson` lacks permission to `bytemojo/my-red-planet`. The linked Vercel CLI could not start (`EPERM` reading `C:\Users\howdy\AppData`), so no deployment was started. Preserve unrelated items `docs/playtest/tablet-game.png`, `sfx-preview/`, and `src.zip`.
+- **Next:** restore GitHub write access and run the push; use a Vercel environment with working CLI/config permissions to deploy. Then verify glint pickups on desktop and phone-sized layout, check the SFX audibly, and rerun `npm run check`.
+
 ## Latest session (2026-12-06): four-second transmission and smoother typewriter
 **Status: fix committed and pushed as `02efc5f`; Vercel production deployment `dpl_3ERKPNhDcihA8t3afv628mvVB9gN` is READY. `npm run check` passes (70 test files, 845 passed, 1 skipped, type-check and production build).**
 - The incoming transmission is timed for 4 seconds: 3.2 seconds of dish scanning and “SEARCHING FOR SIGNAL...”, followed by 0.8 seconds of green “CONNECTED”, then the typewriter. Paragraph nodes and the caret are prepared before the signal timer. Phaser starts only after the player finishes the intro, so game startup cannot block the transmission or typing. Typing follows elapsed time and limits catch-up to five characters per rendered frame.

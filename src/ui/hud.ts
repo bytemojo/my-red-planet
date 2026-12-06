@@ -1,6 +1,7 @@
 import { foodSolsText, rationSolsLeft } from '../core/meals';
 import { RATION_SOLS_START } from '../core/constants';
 import { ICON } from './icons';
+import { sfx, settings } from './audio';
 import { $, bindLearning, clamp, learnButton, levelClass } from './ui';
 import { rates, solarEfficiency } from '../core/sim';
 import { envForSol } from '../core/env';
@@ -167,13 +168,18 @@ let xpBlocked = false;
 let xpIntroActive = false, xpIntroTimer = 0, xpFadeTimer = 0, xpFillFrame = 0, xpRankTransitionTimer = 0, latestXpPct = 0;
 let displayedXpRank = '';
 let latestXpProgress: ReturnType<typeof xpProgress> | null = null;
+let xpRewardActive = false, xpRewardTimer = 0, xpRewardRemoveTimer = 0, xpRewardGeneration = 0;
+let xpRewardAnimation: Animation | null = null;
 export function hideXpIntro(): void {
   window.clearTimeout(xpIntroTimer); window.clearTimeout(xpFadeTimer); window.clearTimeout(xpRankTransitionTimer);
+  window.clearTimeout(xpRewardTimer); window.clearTimeout(xpRewardRemoveTimer); xpRewardGeneration++;
+  xpRewardAnimation?.cancel(); xpRewardAnimation = null; xpRewardActive = false;
+  document.getElementById('xp-reward-float')?.remove();
   if (xpFillFrame) cancelAnimationFrame(xpFillFrame);
   xpIntroActive = false; xpBlocked = false; xpFillFrame = 0; xpRankTransitionTimer = 0; displayedXpRank = ''; latestXpProgress = null;
   const chip = document.getElementById('xp-chip');
   if (!chip) return;
-  chip.hidden = true; chip.classList.remove('xp-fading', 'xp-blocked'); chip.setAttribute('aria-hidden', 'true');
+  chip.hidden = true; chip.classList.remove('xp-fading', 'xp-blocked', 'xp-reward-active'); chip.setAttribute('aria-hidden', 'true');
   chip.querySelector('.xp-name-wrap')?.classList.remove('xp-rank-reset');
 }
 export function showXpIntro(): void {
@@ -192,12 +198,53 @@ export function showXpIntro(): void {
   xpIntroTimer = window.setTimeout(() => chip.classList.add('xp-fading'), 10_000);
   xpFadeTimer = window.setTimeout(hideXpIntro, 11_800);
 }
+/** Briefly celebrates a sample pickup, then flies its XP into the visible rank counter. */
+export function showXpReward(s: GameState, amount: number): void {
+  const chip = document.getElementById('xp-chip'), rewardXp = Math.max(0, Math.floor(amount));
+  if (!chip || rewardXp <= 0) return;
+  window.clearTimeout(xpIntroTimer); window.clearTimeout(xpFadeTimer); window.clearTimeout(xpRankTransitionTimer);
+  window.clearTimeout(xpRewardTimer); window.clearTimeout(xpRewardRemoveTimer);
+  xpRewardAnimation?.cancel(); xpRewardAnimation = null;
+  document.getElementById('xp-reward-float')?.remove();
+  const generation = ++xpRewardGeneration;
+  xpRewardActive = true; xpIntroActive = true; xpBlocked = false;
+  chip.hidden = false; chip.classList.remove('xp-fading', 'xp-blocked'); chip.classList.add('xp-reward-active');
+  chip.setAttribute('aria-hidden', 'false');
+  renderXpProgress(chip, xpProgress(Math.max(0, getXp(s) - rewardXp)));
+
+  const popup = document.createElement('div');
+  popup.id = 'xp-reward-float'; popup.className = 'xp-reward-float'; popup.setAttribute('role', 'status'); popup.setAttribute('aria-live', 'polite');
+  const kicker = document.createElement('span'); kicker.className = 'xp-reward-kicker'; kicker.textContent = 'SAMPLE COLLECTED';
+  const value = document.createElement('strong'); value.className = 'xp-reward-amount'; value.textContent = `+${rewardXp} XP`;
+  popup.append(kicker, value); document.body.appendChild(popup); sfx.pickup();
+  const start = popup.getBoundingClientRect(), end = chip.getBoundingClientRect();
+  const fromX = start.left + start.width / 2, fromY = start.top + start.height / 2;
+  const toX = end.left + end.width / 2, toY = end.top + end.height / 2;
+  const reduced = settings.reduce || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const removePopup = () => { if (generation !== xpRewardGeneration) return; popup.remove(); xpRewardAnimation = null; };
+  if (typeof popup.animate === 'function') {
+    const frames: Keyframe[] = reduced
+      ? [{ opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.88)' }]
+      : [{ left: `${fromX}px`, top: `${fromY}px`, opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }, { left: `${toX}px`, top: `${toY}px`, opacity: .12, transform: 'translate(-50%,-50%) scale(.16)' }];
+    xpRewardAnimation = popup.animate(frames, { duration: reduced ? 650 : 900, delay: reduced ? 0 : 520, easing: reduced ? 'ease-out' : 'cubic-bezier(.62,0,.88,.32)', fill: 'forwards' });
+    xpRewardAnimation.onfinish = removePopup;
+    xpRewardRemoveTimer = window.setTimeout(removePopup, reduced ? 700 : 1_500);
+  } else xpRewardRemoveTimer = window.setTimeout(removePopup, reduced ? 700 : 1_500);
+  xpRewardTimer = window.setTimeout(() => {
+    if (generation !== xpRewardGeneration) return;
+    xpRewardActive = false; chip.classList.remove('xp-reward-active'); chip.classList.add('xp-fading'); chip.setAttribute('aria-hidden', 'true');
+    xpFadeTimer = window.setTimeout(() => {
+      if (generation !== xpRewardGeneration || xpRewardActive) return;
+      xpIntroActive = false; chip.hidden = true; chip.classList.remove('xp-fading', 'xp-blocked');
+    }, 750);
+  }, 2_900);
+}
 export const setXpBlocked = (blocked: boolean) => {
-  xpBlocked = blocked;
+  xpBlocked = blocked && !xpRewardActive;
   const chip = document.getElementById('xp-chip');
   if (chip) {
-    chip.classList.toggle('xp-blocked', blocked);
-    chip.setAttribute('aria-hidden', String(!xpIntroActive || blocked));
+    chip.classList.toggle('xp-blocked', xpBlocked);
+    chip.setAttribute('aria-hidden', String(!xpIntroActive || xpBlocked));
   }
 };
 function renderXpProgress(chip: HTMLElement, progress: ReturnType<typeof xpProgress>, updateFill = true) {
