@@ -1,13 +1,14 @@
 # HANDOFF (update at the end of every session)
 
 ## Latest session (2026-12-06): four-second transmission and smoother typewriter
-**Validation: `npm run check` passes (70 test files, 845 passed, 1 skipped, type-check and production build).**
+**Status: fix committed and pushed as `02efc5f`; Vercel production deployment `dpl_3ERKPNhDcihA8t3afv628mvVB9gN` is READY. `npm run check` passes (70 test files, 845 passed, 1 skipped, type-check and production build).**
 - The incoming transmission is timed for 4 seconds: 3.2 seconds of dish scanning and “SEARCHING FOR SIGNAL...”, followed by 0.8 seconds of green “CONNECTED”, then the typewriter. Paragraph nodes and the caret are prepared before the signal timer. Phaser starts only after the player finishes the intro, so game startup cannot block the transmission or typing. Typing follows elapsed time and limits catch-up to five characters per rendered frame.
+- Production home page and JavaScript bundle return HTTP 200; the deployed bundle matches the locally verified build.
 - Radio static plays during the search and a connection sound on link; neither was audibly checked.
 - Reworked the XP chip into a transparent, right-aligned bottom-right rank/XP label. Rank letters fill gold by current-rank progress; at rank-up, the old rank completes its fill before the new rank resets to grey. It shows on every gameplay entry (including Continue), fades after 10 seconds, and is hidden when an interaction prompt is present.
 - Browser smoke confirmed the signal order and that text begins after connection. The attached browser tab was hidden, so browser timer/animation throttling made it unsuitable for verifying exact foreground timing or smoothness; owner should review the local preview in a visible tab. Earlier browser smoke confirmed Continue displays the XP cue at the bottom-right, an active `#act` prompt hides it, and the 10-second cue fades then hides.
 - `git diff --check` passes. Existing Vite quiz-import and large-chunk warnings remain.
-- **Next:** owner tests the deployed opening and other UX changes in a visible browser, including audio by ear; adjust from feedback. The local browser automation tab was hidden and could not verify foreground typing smoothness.
+- **Next:** owner tests the deployed opening in a visible browser, including audio by ear; adjust from feedback. The local browser automation tab was hidden and could not verify foreground typing smoothness.
 
 ## Latest session (2026-12-06): smoothed the opening transmission
 **Status: local changes ready for owner testing; not committed or deployed. `npm run check` passes (70 test files, 845 passed, 1 skipped, type-check and production build).**
