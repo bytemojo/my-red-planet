@@ -1,5 +1,10 @@
 # HANDOFF (update at the end of every session)
 
+## Latest session (2026-12-06): compressed WhatsApp preview image
+**Status: replaced `public/og-image-share.png` with the supplied compressed PNG. The image is 479,141 bytes (down from 2,097,028) at the same 1365x768 dimensions. Commit `6e7d81a` is pushed to `master` and deployed to Vercel production as `dpl_5EbF2aGf4B26keVVg3PXhmNgmtM6`, READY at `https://myredplanet.vercel.app`. `npm run check` passes (70 test files, 845 passed, 1 skipped, type-check and production build). Production page and image both return HTTP 200.**
+- Kept the absolute `og:image`, `og:image:secure_url`, and Twitter image URL unchanged; existing 1365x768 metadata remains correct.
+- **Untested:** WhatsApp's thumbnail display after deployment; its cache may continue to show an older scrape. Preserve unrelated worktree items `docs/playtest/tablet-game.png`, `sfx-preview/`, and `src.zip`.
+
 ## Latest session (2026-12-06): glint XP reward animation
 **Status: commit `c870a87` is pushed to `master` and deployed to Vercel production. Deployment `dpl_ChMDMCCvDLWXGXgGLim9P2XXcrhQ` is READY at `https://myredplanet.vercel.app`. `npm run check` passes (70 test files, 845 passed, 1 skipped, type-check and production build). Production page and JavaScript bundle return HTTP 200. Browser gameplay, mobile layout, and audio-by-ear checks remain untested.**
 - Collecting a glint now opens a compact pixel-font `+N XP` reward card using the programmed award, plays the existing pickup SFX, then moves and shrinks the card toward the bottom-corner XP chip. The chip is held visible above interaction prompts during the reward; rank progress updates to the earned total and its gold lettering fills.
