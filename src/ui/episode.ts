@@ -5,7 +5,7 @@ import { $, UI, bindLearning, clamp, esc, head, learnButton, overlay } from './u
 import { settings, sfx } from './audio';
 import { fillName } from '../story/name';
 import { refreshObjectives } from './hud';
-import { TYPE_CPS, advanceTypewriterTime, nextTypewriterChars } from '../core/typewriter';
+import { TYPE_CPS, nextTypewriterChars } from '../core/typewriter';
 import { ALERT_LABEL, ARCHIVED_SUN, alertFor, baseEnergy, plantHealth, playerHunger } from '../core/episode';
 import { MAX_SCORE, MEASURE_LABELS, masteryDetail, masteryLine, masteryScore, WEIGHTS, bonusCount, bonusResults, computeScore, type MeasureId } from '../core/score';
 import { bestAndTip, consequenceLines } from '../story/consequences';
@@ -100,7 +100,7 @@ export function showOpeningCard(): Promise<void> {
       else caret.remove();
       rendered = n;
     };
-    let raf = 0, searchTimer = 0, connectTimer = 0, lastFrame: number | null = null, elapsed = 0, visibleChars = 0, done = false;
+    let raf = 0, searchTimer = 0, connectTimer = 0, typingStartedAt = 0, visibleChars = 0, done = false;
     const finish = () => {
       if (done) return;
       done = true;
@@ -112,9 +112,7 @@ export function showOpeningCard(): Promise<void> {
     };
     const onKey = () => { if (!done) finish(); };
     const tick = (now: number) => {
-      if (lastFrame !== null) elapsed = advanceTypewriterTime(elapsed, now - lastFrame);
-      lastFrame = now;
-      visibleChars = nextTypewriterChars(visibleChars, full.length, elapsed);
+      visibleChars = nextTypewriterChars(visibleChars, full.length, now - typingStartedAt);
       draw(visibleChars);
       if (visibleChars >= full.length) finish(); else raf = requestAnimationFrame(tick);
     };
@@ -129,7 +127,7 @@ export function showOpeningCard(): Promise<void> {
       if (done) return;
       signal.hidden = true; box.hidden = false;
       if (reduced) { finish(); return; }
-      elapsed = 1000 / TYPE_CPS; visibleChars = 1; lastFrame = performance.now();
+      typingStartedAt = performance.now() - 1000 / TYPE_CPS; visibleChars = 1;
       draw(visibleChars); raf = requestAnimationFrame(tick);
     };
     skip.onclick = () => { sfx.click(); finish(); };

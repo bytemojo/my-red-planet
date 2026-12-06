@@ -61,9 +61,10 @@ initMenu({
     try { localStorage.removeItem('mrp.save.v1'); } catch { /* ignore */ }
     resetBonusProgress();
     const session = newSession(Math.floor(Math.random() * 99999) + 1, { mode: 'storm', sun: chosenSun() });
-    const opening = showOpeningCard();
-    requestAnimationFrame(() => requestAnimationFrame(() => start(session, false)));
-    void opening.then(showXpIntro);
+    void showOpeningCard().then(() => {
+      start(session, false);
+      showXpIntro();
+    });
   })(); },
 
   cont: () => { const s = loadFromStorage(); start(s ?? newSession(1)); },
